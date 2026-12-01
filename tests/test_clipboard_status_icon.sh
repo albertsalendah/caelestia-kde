@@ -265,7 +265,7 @@ test_a_pinned_popout_stays_until_it_is_dismissed() {
     assert_contains "$reset" 'if (!hasCurrent)' "only when it closes"
     local check
     check="$(sed -n '/function checkPopout(pos: real): void {/,/const ch = /p' "$BAR")"
-    assert_contains "$check" 'if (popouts.pinned)' "hovering the bar leaves a pinned popout alone"
+    assert_contains "$check" 'if (popouts.pinned || popouts.hoverSuppressed)' "hovering the bar leaves a pinned popout alone (and upstream's launcher hover rule)"
     local timer
     timer="$(sed -n '/id: popoutHideTimer/,/^    }/p' "$INTERACTIONS")"
     assert_contains "$timer" 'if (popouts.pinned || popouts.isContextPopout || panels.popoutsWrapper.hovered)' "so does leaving it with the pointer"

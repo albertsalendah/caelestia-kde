@@ -29,11 +29,15 @@ test_the_border_zone_is_the_thickness_or_nothing() {
 }
 
 test_every_edge_without_the_bar_reserves_the_border_zone() {
-    assert_eq "4" "$(count_in 'root.borderZone' "$EXCLUSIONS")" "one use per edge"
-    local edge
+    # Since upstream v2.7.6 an edge falls back to one shared value, which is where the setting applies.
+    assert_file_contains "$EXCLUSIONS" 'readonly property int defaultBorderExclusion: root.bar.isIsland ? 0 : root.borderZone' \
+        "the fallback for an edge is the border zone (none for an island bar)"
+    assert_eq "1" "$(count_in 'root.borderZone' "$EXCLUSIONS")" "the border zone is read once, in that fallback"
+    local edge block
     for edge in left top right bottom; do
-        assert_file_contains "$EXCLUSIONS" "root.bar.position === \"$edge\" ? root.bar.exclusiveZone : root.borderZone" \
-            "the $edge edge reserves the bar where it is, the border zone where it is not"
+        block="$(awk -v e="${edge}Exclusion:" '$0 ~ "readonly property int " e { on = 1; print; next } on && /^    readonly property/ { exit } on { print }' "$EXCLUSIONS")"
+        assert_contains "$block" "root.bar.position === \"$edge\"" "the $edge edge reserves the bar where it is"
+        assert_contains "$block" "defaultBorderExclusion" "and the border zone where it is not"
     done
     assert_eq "2" "$(count_in 'Config.border.thickness' "$EXCLUSIONS")" \
         "the thickness is read in the border zone and as the component default, nowhere else"

@@ -5,16 +5,19 @@ set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DOCK="$REPO_ROOT/shell/modules/bar/components/Dock.qml"
+MANAGER="$REPO_ROOT/shell/services/DockManager.qml"
+ITEM="$REPO_ROOT/shell/components/widgets/DockItem.qml"
 
 # A file dragged from another app onto a dock icon must bring that app's window forward after a
 # short hover, so it can be dropped into the window (the task manager of Plasma does the same).
-# The choice of window runs for real in node; the wiring around it is checked as text.
+# The choice of window runs for real in node; the wiring around it is checked as text. Since
+# upstream v2.7.6 the helpers live in the DockManager service and the drop area in DockItem, which
+# the bar's dock and the floating dock both use.
 
 target() {
     # target <entry as a JS object> <active address as a JS string>
     local body
-    body="$(awk '/function dragTargetAddress\(/ { on = 1 } on { print } on && /^    }$/ { exit }' "$DOCK" \
+    body="$(awk '/function dragTargetAddress\(/ { on = 1 } on { print } on && /^    }$/ { exit }' "$MANAGER" \
         | sed -E '1s/\(entry: var, activeAddr: string\): string \{/(entry, activeAddr) {/')"
     node -e "
         $body
@@ -42,28 +45,31 @@ test_nothing_moves_when_a_window_of_the_app_is_in_front() {
 
 test_the_drop_area_starts_the_hover_timer_only_for_drags_from_outside() {
     local area
-    area="$(awk '/id: dropArea/ { on = 1 } on { print } on && /^                }$/ { exit }' "$DOCK")"
+    area="$(awk '/id: dropArea/ { on = 1 } on { print } on && /^    }$/ { exit }' "$ITEM")"
 
     assert_contains "$area" 'const from = drag.source ? drag.source.delegateIndex : undefined;' "a drag from another app has no source: no error, and it is told apart from a reorder"
     assert_contains "$area" 'dragRaiseTimer.restart();' "the hover starts the timer"
     assert_contains "$area" 'onExited: dragRaiseTimer.stop()' "leaving cancels it"
     assert_contains "$area" 'if (dropArea.containsDrag)' "the window comes forward only if the drag still rests on the icon"
+    assert_contains "$area" 'DockManager.raiseForDrag(root.modelData);' "the timer raises through the shared helper"
     assert_contains "$area" 'if (!dropArea.fromOutside)' "a file dropped on an icon does not rewrite the dock order"
 }
 
 test_reordering_icons_still_moves_the_model() {
     local area
-    area="$(awk '/id: dropArea/ { on = 1 } on { print } on && /^                }$/ { exit }' "$DOCK")"
+    area="$(awk '/id: dropArea/ { on = 1 } on { print } on && /^    }$/ { exit }' "$ITEM")"
 
-    assert_contains "$area" 'dockModel.move(from, to, 1);' "the reorder is still there"
+    assert_contains "$area" 'DockManager.moveItem(from, to);' "the reorder is still there"
 }
 
 test_the_raise_goes_through_kwin_when_it_is_the_compositor() {
     local fn
-    fn="$(awk '/function raiseForDrag\(/ { on = 1 } on { print } on && /^    }$/ { exit }' "$DOCK")"
+    fn="$(awk '/function raiseForDrag\(/ { on = 1 } on { print } on && /^    }$/ { exit }' "$MANAGER")"
 
     assert_contains "$fn" 'Kwin.focusWindow(addr);' "the same call a click uses"
     assert_contains "$fn" 'root.dragTargetAddress(entry, activeAddr)' "the choice is made by the tested function"
+    assert_contains "$fn" 'if (addr === "")
+            return;' "an app with nothing to bring forward is left alone, nothing is focused"
 }
 
 run_tests

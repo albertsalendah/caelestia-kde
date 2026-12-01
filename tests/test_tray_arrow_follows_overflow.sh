@@ -6,12 +6,14 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TRAY="$REPO_ROOT/shell/modules/bar/components/Tray.qml"
 TRAY_PAGE="$REPO_ROOT/shell/modules/nexus/pages/panels/taskbar/BarTray.qml"
 
-test_the_arrow_is_shown_only_while_compact_is_on() {
-    # Upstream shows the chevron for as long as the tray is on the bar. With Compact off the
-    # Tray page says every icon stays on the bar, so the box is never filled and its handle
-    # opened an empty panel.
-    assert_file_contains "$TRAY" 'readonly property bool showArrow: root.showTrayIcons && Config.bar.tray.compact' \
-        "the chevron needs the tray icons and Compact on"
+test_the_arrow_is_shown_only_while_the_box_holds_something() {
+    # Upstream v2.7.6 hides the chevron while the overflow box is empty. That covers what the fork's
+    # own rule did (Compact off keeps every icon on the bar, so nothing ever goes into the box), and
+    # it also hides the chevron when Compact is on and nothing has overflowed.
+    assert_file_contains "$TRAY" 'readonly property bool showArrow: root.hasOverflow' \
+        "the chevron needs something in the box"
+    assert_file_contains "$TRAY" 'TrayRegistry.overflowCount > 0' \
+        "icons that overflowed count"
     assert_file_contains "$TRAY_PAGE" 'Every icon stays on the bar while Compact is off' \
         "the Tray page still says why the chevron is not needed"
 }
