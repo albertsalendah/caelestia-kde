@@ -223,6 +223,8 @@ SHELL_PRUNE_KEEP=(
     .current_version
     .update_branch
     .update_source
+    # The desktop menu a person arranged in Nexus; the shell saves it here (ContextMenuStore).
+    context_menu.json
     .checkout
     assets/fonts
     assets/icons/yet-another-monochrome-icon-set
