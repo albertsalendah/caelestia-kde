@@ -164,10 +164,12 @@ UTILITY_PACKAGES=(
 # kdialog (the Launcher page's "Select KDE icon" runs `kdialog --geticon`) and orca (the screen reader the
 # Accessibility page starts) need no Plasma package: a dnf preview shows 17 packages, 93 MiB, none of them
 # plasma-workspace or plasma-desktop.
+# keyutils (keyctl) is what lets an update the shell starts with no terminal ask for the password once:
+# caelestia-update keeps the answer in a keyring of its own for the run.
 SESSION_PACKAGES=(
     plasma-integration kwin kscreenlocker plasma5support layer-shell-qt
     xdg-desktop-portal-kde xorg-x11-server-Xwayland polkit-kde powerdevil kscreen
-    konsole dolphin ark kdialog orca
+    konsole dolphin ark kdialog orca keyutils
 )
 
 COPR_CORE=(app2unit libcava)

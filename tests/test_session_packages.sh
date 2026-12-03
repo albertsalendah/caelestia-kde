@@ -110,4 +110,13 @@ test_both_lists_name_the_programs_the_launcher_and_accessibility_pages_start() {
     assert_contains "$(cat "$REPO_ROOT/shell/services/Accessibility.qml")" 'execDetached(["orca"])' "and the Accessibility service still starts orca"
 }
 
+# An update the shell starts with no terminal asked for the password 4 or 5 times, because sudo keeps
+# its ticket per parent process when there is no terminal. caelestia-update keeps the first answer in a
+# keyring of its own, which needs keyctl.
+test_both_lists_name_keyutils_for_the_headless_update() {
+    assert_contains "$(session_packages)" "keyutils" "Arch's session set names keyutils"
+    assert_contains "$(fedora_session_packages)" "keyutils" "Fedora's session set names keyutils"
+    assert_contains "$(cat "$REPO_ROOT/src/bin/caelestia-update")" 'keyctl session - "$0" "$@"' "and the updater really uses keyctl"
+}
+
 run_tests

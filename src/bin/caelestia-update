@@ -139,6 +139,89 @@ system_update() {
     fi
 }
 
+# One sudo answer for a run that nobody watches. With no terminal sudo keeps its ticket per
+# parent process, so every script the updater starts asks for the password again (4 or 5
+# dialogs). The answer to the first dialog is kept in a keyring that only this run, and what it
+# starts, can read (never a file, never an argument): possessor-only permissions, the kernel
+# expires it, and it is revoked when the updater ends. A rejected answer is dropped and asked
+# for again. Without keyctl or a private keyring nothing changes: each ask is its own dialog.
+SUDO_ANSWER_KEY="caelestia-update-sudo"
+SUDO_ANSWER_TTL=1800
+
+write_cached_askpass() {
+    local wrapper="$1"
+    mkdir -p "$(dirname "$wrapper")" || return 1
+    cat > "$wrapper" << 'ASKPASS_EOF'
+#!/usr/bin/env bash
+# Called by `sudo -A` with the prompt as the first argument; the answer goes to stdout.
+key="${CAELESTIA_SUDO_KEY:-caelestia-update-sudo}"
+ttl="${CAELESTIA_SUDO_TTL:-1800}"
+find_key() { keyctl search @s user "$1" 2>/dev/null; }
+
+stored="$(find_key "$key")"
+# An answer sudo has accepted once is handed out again without a dialog.
+if [ -n "$stored" ] && [ -n "$(find_key "$key-ok")" ]; then
+    if keyctl pipe "$stored" 2>/dev/null; then
+        echo
+        exit 0
+    fi
+fi
+# One that was never accepted is the one sudo just rejected: drop it and ask again.
+[ -n "$stored" ] && keyctl revoke "$stored" >/dev/null 2>&1
+
+answer="$("$CAELESTIA_REAL_ASKPASS" "$@")" || exit 1
+if id="$(printf '%s' "$answer" | keyctl padd user "$key" @s 2>/dev/null)"; then
+    keyctl setperm "$id" 0x3f000000 >/dev/null 2>&1
+    keyctl timeout "$id" "$ttl" >/dev/null 2>&1
+fi
+printf '%s\n' "$answer"
+ASKPASS_EOF
+    chmod 700 "$wrapper"
+}
+
+# Sets CAELESTIA_ASKPASS to the caching wrapper, only inside a private keyring; otherwise leaves
+# it unset and the callers use the real helper, as before.
+use_cached_askpass() {
+    local real="$1" wrapper="${2:-$HOME/.config/caelestia-update/bin/askpass-once}"
+    [ "${CAELESTIA_KEYRING:-0}" = "1" ] || return 1
+    command -v keyctl >/dev/null 2>&1 || return 1
+    write_cached_askpass "$wrapper" || return 1
+    export CAELESTIA_REAL_ASKPASS="$real" CAELESTIA_ASKPASS="$wrapper" \
+        CAELESTIA_SUDO_KEY="$SUDO_ANSWER_KEY" CAELESTIA_SUDO_TTL="$SUDO_ANSWER_TTL"
+}
+
+# The first answer worked (sudo -v succeeded): later asks may reuse it.
+mark_sudo_answer_good() {
+    [ -n "${CAELESTIA_ASKPASS:-}" ] || return 0
+    local id
+    id="$(printf '1' | keyctl padd user "${SUDO_ANSWER_KEY}-ok" @s 2>/dev/null)" || return 0
+    keyctl setperm "$id" 0x3f000000 >/dev/null 2>&1
+    keyctl timeout "$id" "$SUDO_ANSWER_TTL" >/dev/null 2>&1
+    return 0
+}
+
+release_sudo_answer() {
+    [ -n "${CAELESTIA_ASKPASS:-}" ] || return 0
+    local suffix id
+    for suffix in "" "-ok"; do
+        id="$(keyctl search @s user "${SUDO_ANSWER_KEY}${suffix}" 2>/dev/null)" \
+            && keyctl revoke "$id" >/dev/null 2>&1
+    done
+    return 0
+}
+
+# Runs the updater again inside a keyring of its own (CAELESTIA_KEYRING=1 marks the second run).
+# Returns when that is not possible, and the run goes on as it is.
+enter_private_keyring() {
+    [ "${CAELESTIA_KEYRING:-0}" = "1" ] && return 0
+    [ "$(id -u)" -ne 0 ] || return 0
+    [ -x "$0" ] || return 0
+    command -v keyctl >/dev/null 2>&1 || return 0
+    keyctl session - true >/dev/null 2>&1 || return 0
+    shopt -s execfail
+    CAELESTIA_KEYRING=1 exec keyctl session - "$0" "$@"
+}
+
 # A test sources this file for the function above; stop here so nothing below runs.
 if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
     return 0
@@ -171,6 +254,11 @@ clear_progress() {
 INTERACTIVE=0
 if (exec </dev/tty >/dev/tty) 2>/dev/null; then
     INTERACTIVE=1
+fi
+
+# Nobody watching and the graphical password dialog is the way to ask: keep its answer for the run.
+if [ "$INTERACTIVE" -eq 0 ] && command -v ksshaskpass &> /dev/null; then
+    enter_private_keyring "$@"
 fi
 
 STAGE_REQUEST=0
@@ -298,7 +386,7 @@ fi
 if [ -t 1 ]; then
     exec /usr/bin/sudo "$@"
 elif command -v ksshaskpass &> /dev/null; then
-    exec env SUDO_ASKPASS="$(command -v ksshaskpass)" /usr/bin/sudo -A "$@"
+    exec env SUDO_ASKPASS="${CAELESTIA_ASKPASS:-$(command -v ksshaskpass)}" /usr/bin/sudo -A "$@"
 elif command -v pkexec &> /dev/null; then
     exec pkexec "$@"
 else
@@ -389,7 +477,8 @@ if [ "$EUID" -ne 0 ]; then
     if [ -t 1 ]; then
         SUDO_ASK_CMD=(/usr/bin/sudo -v)
     elif command -v ksshaskpass &> /dev/null; then
-        SUDO_ASK_CMD=(env SUDO_ASKPASS="$(command -v ksshaskpass)" /usr/bin/sudo -A -v)
+        use_cached_askpass "$(command -v ksshaskpass)" || true
+        SUDO_ASK_CMD=(env SUDO_ASKPASS="${CAELESTIA_ASKPASS:-$(command -v ksshaskpass)}" /usr/bin/sudo -A -v)
     elif command -v pkexec &> /dev/null; then
         # pkexec authorizes through PolicyKit, not sudo's timestamp cache, so there is nothing to
         # prime: each elevation goes through pkexec, which does its own caching.
@@ -402,12 +491,13 @@ if [ "$EUID" -ne 0 ]; then
 
     if [[ ${#SUDO_ASK_CMD[@]} -gt 0 ]]; then
         info "Requesting administrator privileges (used for system update and installing the shell)..."
-        "${SUDO_ASK_CMD[@]}" || die "Failed to obtain administrator privileges."
+        "${SUDO_ASK_CMD[@]}" || { release_sudo_answer; die "Failed to obtain administrator privileges."; }
+        mark_sudo_answer_good
     fi
 
     # So sub-scripts using raw `/usr/bin/sudo -A` do not have to rediscover it.
     if command -v ksshaskpass &> /dev/null; then
-        export SUDO_ASKPASS="$(command -v ksshaskpass)"
+        export SUDO_ASKPASS="${CAELESTIA_ASKPASS:-$(command -v ksshaskpass)}"
     fi
 
     # Keeps the sudo timestamp alive through long builds (-nv extends it, not just checks).
@@ -420,7 +510,7 @@ if [ "$EUID" -ne 0 ]; then
             done
         ) &
         SUDO_KEEPALIVE_PID=$!
-        trap '[ -n "${SUDO_KEEPALIVE_PID:-}" ] && kill "$SUDO_KEEPALIVE_PID" 2>/dev/null || true' EXIT
+        trap 'release_sudo_answer; [ -n "${SUDO_KEEPALIVE_PID:-}" ] && kill "$SUDO_KEEPALIVE_PID" 2>/dev/null || true' EXIT
     fi
 fi
 

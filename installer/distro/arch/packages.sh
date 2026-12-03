@@ -92,11 +92,13 @@ UTILITY_PACKAGES=(
 # provides the name but brings none of the real package's dependencies.
 # kdialog (the Launcher page's "Select KDE icon" runs `kdialog --geticon`) and orca (the screen reader the
 # Accessibility page starts) are small, need no Plasma package and used to arrive with plasma-workspace.
+# keyutils (keyctl) is what lets an update the shell starts with no terminal ask for the password once:
+# caelestia-update keeps the answer in a keyring of its own for the run.
 SESSION_PACKAGES=(
     plasma-workspace kscreenlocker plasma5support layer-shell-qt
     xdg-desktop-portal-kde xorg-xwayland polkit-kde-agent powerdevil kscreen
     plasma-integration kde-cli-tools kwin
-    konsole dolphin ark kdialog orca
+    konsole dolphin ark kdialog orca keyutils
 )
 
 PACKAGES=()
