@@ -16,9 +16,11 @@ Item {
     // The icons sit inside a pill of their own, so the space around them is a step wider
     // than the inset the other bar widgets use: at the medium inset the row read as pinned
     // to the edge of the pill rather than held in it.
-    // The fork keeps the small inset with a background too: the large one (16) left a visible
-    // gap before the first item and after the last, which already have rounded surfaces of their own.
-    readonly property int padding: Tokens.padding.small
+    // The fork has no inset at the two ends: the first item and the last already sit on rounded
+    // surfaces of their own (the large inset, 16, and then the small one, 8, still read as a gap
+    // before the first item and after the last). An icon with no surface of its own at an end
+    // touches the edge of the tray.
+    readonly property int padding: 0
     readonly property int spacing: root.hasBackground ? Tokens.spacing.small : 0
 
     // When the tray owns the right-zone widgets it is the one system tray for
