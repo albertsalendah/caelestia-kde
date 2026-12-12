@@ -8,6 +8,7 @@ import Caelestia.Config
 import Caelestia.Services
 import qs.components
 import qs.components.controls
+import qs.components.filedialog
 import qs.services
 import qs.utils
 import qs.modules.nexus.common
@@ -37,11 +38,23 @@ PageBase {
     ]
     readonly property list<int> scalingValues: [Image.PreserveAspectCrop, Image.PreserveAspectFit, Image.Stretch]
     readonly property list<string> fallbackSettings: [
-        "wallpaperEngine", "wallpaperFillMode", "wallpaperRecolor", "wallpaperRecolorStrength",
+        "wallpaperEngine", "wallpaperFillMode", "spanScreens", "perScreenWallpapers", "wallpaperRecolor", "wallpaperRecolorStrength",
         "slideshowEnabled", "slideshowInterval", "slideshowRandom",
         "videoWallpaperPaused", "videoWallpaperSoundEnabled", "videoWallpaperPauseOnFullscreen",
         "videoWallpaperPauseOnTiled", "videoWallpaperPauseOnAllDisplays", "videoWallpaperMuteOnMedia"
     ]
+    readonly property bool hasScreenWallpapers: {
+        // Reading the map is what makes this re-evaluate when a picker changes another screen.
+        const paths = Wallpapers.screenPaths;
+        return Quickshell.screens.some(screen => paths[screen.name] !== undefined);
+    }
+    property FileDialog screenDialog: FileDialog {
+        title: qsTr("Wallpaper for %1").arg(root.pendingScreen)
+        filterLabel: qsTr("Media files")
+        filters: Images.validImageExtensions.concat(Images.validVideoExtensions)
+        onAccepted: path => Wallpapers.setScreenWallpaper(root.pendingScreen, path)
+    }
+    property string pendingScreen: ""
 
     function setFallbackOption(setting: string, value: var, saveNow = true): void {
         GlobalConfig.background[setting] = value;
@@ -56,6 +69,16 @@ PageBase {
             if (screenConfig)
                 screenConfig.background.resetOption(setting);
         }
+    }
+
+    function screenFillModeFor(screenName: string): int {
+        const mode = Wallpapers.fillModeFor(screenName);
+        return mode >= 0 ? mode : Config.background.wallpaperFillMode;
+    }
+
+    function chooseScreenWallpaper(screenName: string): void {
+        root.pendingScreen = screenName;
+        screenDialog.open();
     }
 
     function resetFallbackSettings(): void {
@@ -249,12 +272,94 @@ PageBase {
             }
 
             SelectRow {
-                last: true
+                // Per-screen mode gives every monitor its own scaling, so this one does not apply.
+                enabled: !Config.background.perScreenWallpapers
+                opacity: enabled ? 1 : 0.5
                 label: qsTr("Wallpaper scaling")
                 subtext: qsTr("How the wallpaper image fits the screen")
                 menuItems: root.scalingItems
                 active: root.scalingItems[Math.max(0, root.scalingValues.indexOf(Config.background.wallpaperFillMode))]
                 onSelected: item => root.setFallbackOption("wallpaperFillMode", root.scalingValues[root.scalingItems.indexOf(item)])
+            }
+
+            ToggleRow {
+                // Spanning is about the shared picture, which per-screen mode replaces.
+                enabled: !Config.background.perScreenWallpapers
+                opacity: enabled ? 1 : 0.5
+                text: qsTr("Span across screens")
+                subtext: qsTr("Draw one picture over the whole desktop instead of the same crop on every screen")
+                reset: ({ node: GlobalConfig.background, setting: "spanScreens" })
+                checked: Config.background.spanScreens
+                last: true
+                onToggled: {
+                    root.setFallbackOption("spanScreens", checked, false);
+                    // The two modes are exclusive: both decide what the shared desktop shows.
+                    if (checked)
+                        root.setFallbackOption("perScreenWallpapers", false, false);
+                    GlobalConfig.save();
+                }
+            }
+        }
+
+        SectionHeader {
+            visible: root.isQuickshell
+            text: qsTr("Per-screen wallpapers")
+        }
+
+        ColumnLayout {
+            visible: root.isQuickshell
+            Layout.fillWidth: true
+            spacing: Tokens.spacing.extraSmall / 2
+
+            ToggleRow {
+                first: true
+                text: qsTr("Enable per-screen wallpapers")
+                subtext: qsTr("Give any monitor its own picture and scaling; the others keep the shared wallpaper")
+                reset: ({ node: GlobalConfig.background, setting: "perScreenWallpapers" })
+                checked: Config.background.perScreenWallpapers
+                last: !Config.background.perScreenWallpapers
+                onToggled: {
+                    root.setFallbackOption("perScreenWallpapers", checked, false);
+                    // The two modes are exclusive: both decide what the shared desktop shows.
+                    if (checked)
+                        root.setFallbackOption("spanScreens", false, false);
+                    GlobalConfig.save();
+                }
+            }
+
+            Repeater {
+                model: Config.background.perScreenWallpapers ? Quickshell.screens : []
+
+                ColumnLayout {
+                    required property var modelData
+
+                    Layout.fillWidth: true
+                    spacing: Tokens.spacing.extraSmall / 2
+
+                    NavRow {
+                        icon: "monitor"
+                        label: modelData.name
+                        status: (Wallpapers.screenPaths[modelData.name] || "").split("/").pop() || qsTr("Using the shared wallpaper")
+                        onClicked: root.chooseScreenWallpaper(modelData.name)
+                    }
+
+                    SelectRow {
+                        label: qsTr("Scaling")
+                        subtext: qsTr("How this monitor's picture fits its screen")
+                        menuItems: root.scalingItems
+                        active: root.scalingItems[Math.max(0, root.scalingValues.indexOf(root.screenFillModeFor(modelData.name)))]
+                        onSelected: item => Wallpapers.setScreenFillMode(modelData.name, root.scalingValues[root.scalingItems.indexOf(item)])
+                    }
+                }
+            }
+
+            NavRow {
+                visible: Config.background.perScreenWallpapers && root.hasScreenWallpapers
+                last: true
+                icon: "restart_alt"
+                label: qsTr("Reset per-screen wallpapers")
+                status: qsTr("Use the shared wallpaper on every monitor again")
+                onClicked: Wallpapers.clearScreenWallpapers()
             }
         }
 
@@ -437,4 +542,3 @@ PageBase {
         }
     }
 }
-

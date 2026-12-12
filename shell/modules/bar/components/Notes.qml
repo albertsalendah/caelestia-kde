@@ -24,19 +24,13 @@ Item {
         color: Colours.palette.m3primary
     }
 
-    MouseArea {
+    PopoutMouseArea {
         id: clickArea
-        anchors.fill: parent
-        acceptedButtons: Qt.LeftButton
-        onClicked: {
-            // The popout is opened by hover, so the click only makes sure it
-            // is there (it stays open, moving the pointer away closes it).
-            if (root.popouts.currentName !== "notes") {
-                root.popouts.currentName = "notes";
-                root.popouts.currentCenter = root.isHorizontal ? root.mapToItem(null, root.implicitWidth / 2, 0).x : (root.mapToItem(null, 0, root.implicitHeight / 2).y ?? 0);
-                root.popouts.hasCurrent = true;
-            }
-        }
+
+        target: root
+        popouts: root.popouts
+        isHorizontal: root.isHorizontal
+        popoutName: "notes"
     }
 
     MouseArea {

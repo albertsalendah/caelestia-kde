@@ -112,7 +112,7 @@ PageBase {
 
         SelectRow {
             Layout.fillWidth: true
-            label: qsTr("Position")
+            label: qsTr("Screen edge")
             subtext: qsTr("Screen edge to place the bar on")
             active: root.itemForPosition(GlobalConfig.bar.position)
             menuItems: root.positionItems
@@ -270,19 +270,27 @@ PageBase {
 
         ToggleRow {
             text: qsTr("Volume")
-            subtext: qsTr("Scroll on the left half of a horizontal bar (top half if vertical) to adjust volume")
+            subtext: qsTr("Scroll on the half of the bar that adjusts volume")
             reset: ({ node: GlobalConfig.bar.scrollActions, setting: "volume" })
             checked: GlobalConfig.bar.scrollActions.volume
             onToggled: GlobalConfig.bar.scrollActions.volume = checked
         }
 
         ToggleRow {
-            last: true
             text: qsTr("Brightness")
-            subtext: qsTr("Scroll on the right half of a horizontal bar (bottom half if vertical) to adjust brightness")
+            subtext: qsTr("Scroll on the half of the bar that adjusts brightness")
             reset: ({ node: GlobalConfig.bar.scrollActions, setting: "brightness" })
             checked: GlobalConfig.bar.scrollActions.brightness
             onToggled: GlobalConfig.bar.scrollActions.brightness = checked
+        }
+
+        ToggleRow {
+            last: true
+            text: qsTr("Swap volume and brightness sides")
+            subtext: qsTr("Put brightness where volume normally scrolls, and volume on the other half")
+            reset: ({ node: GlobalConfig.bar.scrollActions, setting: "invertSides" })
+            checked: GlobalConfig.bar.scrollActions.invertSides
+            onToggled: GlobalConfig.bar.scrollActions.invertSides = checked
         }
     }
 }

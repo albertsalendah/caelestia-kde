@@ -87,6 +87,8 @@ jobs:
         run: |
           set -euo pipefail
 
+          NEW_CONTRIBUTORS=""
+
           if [ -n "$LAST_TAG" ] && [ "$LAST_TAG" != "$VERSION" ]; then
             git fetch origin dev:refs/remotes/origin/dev --force || true
 
@@ -97,6 +99,19 @@ jobs:
             else
               git log "$LAST_TAG..$GITHUB_SHA" --no-merges --invert-grep --grep='\[skip ci\]' --pretty='- %s (%h)' > commit_notes.txt
             fi
+
+            NEW_CONTRIBUTORS=$(
+              gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+                -f tag_name="$VERSION" \
+                -f previous_tag_name="$LAST_TAG" \
+                --jq '.body' 2>/dev/null \
+              | awk '
+                  { gsub(/\r/, "") }
+                  /^## New Contributors$/ { in_section=1; next }
+                  in_section && (/^## / || /^\*\*Full Changelog\*\*:/) { exit }
+                  in_section && (/^- / || /^\* /) { sub(/^\* /, "- "); print }
+                ' || true
+            )
           else
             git log origin/main -n 15 --no-merges --invert-grep --grep='\[skip ci\]' --pretty='- %s (%h)' > commit_notes.txt
           fi
@@ -131,6 +146,13 @@ jobs:
               fi
             else
               echo "- Maintenance release for $VERSION."
+              echo
+            fi
+
+            if [ -n "$NEW_CONTRIBUTORS" ]; then
+              echo "#### New Contributors"
+              printf '%s\n' "$NEW_CONTRIBUTORS"
+              echo
             fi
           } > release_notes.md
 

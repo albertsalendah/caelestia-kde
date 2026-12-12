@@ -81,8 +81,15 @@ StyledRect {
             }
 
             ColumnLayout {
-                Layout.minimumWidth: Tokens.sizes.dashboard.perfStorageTextWidth
+                Layout.minimumWidth: Math.max(Tokens.sizes.dashboard.perfStorageTextWidth, Math.ceil(storageMetrics.advanceWidth / 2) * 2)
                 spacing: Tokens.spacing.extraSmall
+
+                TextMetrics {
+                    id: storageMetrics
+
+                    font: storageText.font
+                    text: "888.8 GiB / 888.8 GiB"
+                }
 
                 StyledText {
                     text: qsTr("Storage")
@@ -90,6 +97,8 @@ StyledRect {
                 }
 
                 StyledText {
+                    id: storageText
+
                     text: {
                         if (!Storage.primaryDisk)
                             return qsTr("No disks detected");

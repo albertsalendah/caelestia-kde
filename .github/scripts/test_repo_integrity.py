@@ -641,7 +641,7 @@ class ShellSurfaceTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
 
         self.assertIn(
-            "LauncherEntry.forApp(root.modelData.appClass || root.modelData.id)",
+            "LauncherEntry.forApp(root.tile.appClass || root.tile.id)",
             dock,
             "a tile has to ask the service for the badge published for its app, and ask by "
             "app class first: a per-window id carries an address suffix the entry does not",

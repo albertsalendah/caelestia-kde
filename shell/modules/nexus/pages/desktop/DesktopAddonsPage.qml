@@ -31,6 +31,24 @@ PageBase {
         }
     ]
 
+    readonly property list<MenuItem> musicStyles: [
+        MenuItem {
+            property string value: "classic"
+
+            text: qsTr("Classic orb and bottom bars")
+        },
+        MenuItem {
+            property string value: "circular"
+
+            text: qsTr("Orb with circular bars")
+        },
+        MenuItem {
+            property string value: "record"
+
+            text: qsTr("Vinyl record with circular bars")
+        }
+    ]
+
     readonly property list<MenuItem> visualizerProfiles: [
         MenuItem {
             property string value: "double_reversed"
@@ -54,7 +72,27 @@ PageBase {
         }
     ]
 
-    readonly property bool visualizerAvailable: PlasmaWidgets.hasVisualizer && !Config.background.wallpaperEnabled
+    readonly property list<MenuItem> visualizerEngines: [
+        MenuItem {
+            property string value: "auto"
+
+            text: qsTr("Auto")
+        },
+        MenuItem {
+            property string value: "quickshell"
+
+            text: qsTr("Quickshell")
+        },
+        MenuItem {
+            property string value: "plasma"
+
+            text: qsTr("Plasma")
+        }
+    ]
+
+    readonly property bool usesBuiltInVisualizer: Config.background.visualiser.engine === "quickshell" || (Config.background.visualiser.engine !== "plasma" && !Config.background.disableQuickshellDesktop && (Config.background.wallpaperEnabled || !PlasmaWidgets.hasVisualizer))
+    readonly property bool visualizerAvailable: usesBuiltInVisualizer ? Audio.cava !== null : (PlasmaWidgets.hasVisualizer && (Config.background.visualiser.engine === "plasma" || !Config.background.wallpaperEnabled))
+    readonly property bool hasMediaShapes: Object.values(DesktopLayout.widgets).some(widget => widget.type === "shapes")
 
     isSubPage: true
     title: qsTr("Desktop Addons")
@@ -127,32 +165,24 @@ PageBase {
             }
         }
 
-        SectionHeader {
+        SectionHeaderAction {
             text: qsTr("Visualiser")
+            actionText: qsTr("Troubleshooting")
+            onActionClicked: Qt.openUrlExternally("https://github.com/caelestia-kde/caelestia/blob/main/docs/TROUBLESHOOTING.md#79-desktop-audio-visualizer")
         }
 
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 0
 
-            NavRow {
-                first: true
-                Layout.fillWidth: true
-                visible: !root.visualizerAvailable
-                icon: "info"
-                label: qsTr("Visualizer not available")
-                status: qsTr("Click to open troubleshooting guide")
-                onClicked: Qt.openUrlExternally("https://github.com/caelestia-kde/caelestia/blob/main/docs/TROUBLESHOOTING.md#79-plasma-audio-visualizer")
-            }
-
             ToggleRow {
-                first: root.visualizerAvailable
+                first: true
                 Layout.fillWidth: true
                 enabled: root.visualizerAvailable
                 opacity: enabled ? 1 : 0.5
                 text: qsTr("Enable Visualizer")
-                subtext: Config.background.wallpaperEnabled
-                    ? qsTr("Visualizer is not visible when internal wallpaper is enabled")
+                subtext: root.usesBuiltInVisualizer
+                    ? qsTr("Show audio bars over the built-in wallpaper")
                     : qsTr("Show audio visualizer on desktop")
                 reset: ({ node: GlobalConfig.background.visualiser, setting: "enabled" })
                 checked: Config.background.visualiser.enabled
@@ -162,10 +192,59 @@ PageBase {
             }
 
             SelectRow {
+                Layout.fillWidth: true
+                visible: root.usesBuiltInVisualizer && !Config.background.disableQuickshellDesktop
+                enabled: root.visualizerAvailable && Config.background.visualiser.enabled && root.hasMediaShapes
+                opacity: enabled ? 1 : 0.5
+                label: qsTr("Music visualizer style")
+                subtext: root.hasMediaShapes
+                    ? qsTr("Choose a style for the desktop visualizer")
+                    : qsTr("Add a Media Shapes widget to use circular styles")
+                menuItems: root.musicStyles
+                active: !Config.background.visualiser.immersiveMusic ? root.musicStyles[0]
+                    : Config.background.visualiser.vinylRecord ? root.musicStyles[2] : root.musicStyles[1]
+                onSelected: item => {
+                    GlobalConfig.background.visualiser.vinylRecord = item.value === "record";
+                    GlobalConfig.background.visualiser.immersiveMusic = item.value !== "classic";
+                }
+            }
+
+            SliderRow {
+                Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
+                Layout.fillWidth: true
+                visible: root.usesBuiltInVisualizer && !Config.background.disableQuickshellDesktop
+                enabled: root.visualizerAvailable && Config.background.visualiser.enabled
+                opacity: enabled ? 1 : 0.5
+                label: qsTr("Centre gap")
+                subtext: qsTr("Space left between the two halves of the visualiser")
+                valueLabel: qsTr("%1%").arg(Math.round(value * 100))
+                reset: ({ node: GlobalConfig.background.visualiser, setting: "centerGap" })
+                value: Config.background.visualiser.centerGap
+                onMoved: v => GlobalConfig.background.visualiser.centerGap = v
+            }
+
+            SelectRow {
+                Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
+                Layout.fillWidth: true
+                label: qsTr("Engine")
+                subtext: qsTr("Choose which visualizer renderer to use")
+                menuItems: root.visualizerEngines
+                active: {
+                    for (let i = 0; i < root.visualizerEngines.length; i++) {
+                        if (root.visualizerEngines[i].value === (Config.background.visualiser.engine || "auto"))
+                            return root.visualizerEngines[i];
+                    }
+                    return root.visualizerEngines[0];
+                }
+                onSelected: item => GlobalConfig.background.visualiser.engine = item.value
+            }
+
+            SelectRow {
                 Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
                 Layout.fillWidth: true
                 enabled: root.visualizerAvailable && Config.background.visualiser.enabled
                 opacity: enabled ? 1 : 0.5
+                visible: !root.usesBuiltInVisualizer
                 label: qsTr("Profile")
                 subtext: qsTr("Visualizer layout and style preset")
                 menuItems: root.visualizerProfiles
@@ -204,6 +283,28 @@ PageBase {
                 reset: ({ node: GlobalConfig.background.visualiser, setting: "hideOnAllMonitors" })
                 checked: Config.background.visualiser.hideOnAllMonitors
                 onToggled: GlobalConfig.background.visualiser.hideOnAllMonitors = checked
+            }
+        }
+
+        SectionHeader {
+            text: qsTr("Music snowfall")
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 0
+
+            ToggleRow {
+                first: true
+                last: true
+                Layout.fillWidth: true
+                enabled: !Config.background.disableQuickshellDesktop
+                opacity: enabled ? 1 : 0.5
+                text: qsTr("Enable music snowfall")
+                subtext: qsTr("Show falling particles on the desktop while music is playing")
+                reset: ({ node: GlobalConfig.background.musicSnowfall, setting: "enabled" })
+                checked: Config.background.musicSnowfall.enabled
+                onToggled: GlobalConfig.background.musicSnowfall.enabled = checked
             }
         }
 

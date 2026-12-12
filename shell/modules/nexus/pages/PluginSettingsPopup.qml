@@ -99,6 +99,7 @@ Popup {
             text: root.pluginName + " " + qsTr("Settings")
             font: Tokens.font.title.large
             Layout.fillWidth: true
+            wrapMode: Text.WordWrap
         }
 
         ColumnLayout {

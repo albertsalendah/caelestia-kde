@@ -141,7 +141,7 @@ Singleton {
                 anchors.fill: parent
                 initialPageIdx: win.initialPageIdx
                 initialSubPage: win.initialSubPage
-                nState.screen: win.screen ?? Screens.activeScreen ?? Quickshell.screens[0]
+                nState.screen: win.screen ?? Screens.activeScreen ?? Screens.screens[0] ?? Quickshell.screens[0]
                 nState.isWindow: true
                 onClose: win.visible = false
             }

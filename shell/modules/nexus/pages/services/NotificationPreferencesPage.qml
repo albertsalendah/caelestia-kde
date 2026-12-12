@@ -77,7 +77,7 @@ PageBase {
 
         SelectRow {
             first: true
-            label: qsTr("Show in fullscreen")
+            label: qsTr("Show popups in fullscreen")
             subtext: qsTr("Allow notifications over fullscreen apps")
             menuItems: root.fullscreenItems
             active: root.fullscreenItems[Math.max(0, root.fullscreenValues.indexOf(GlobalConfig.notifs.fullscreen))]
@@ -94,7 +94,7 @@ PageBase {
 
         SelectRow {
             last: true
-            label: qsTr("Position")
+            label: qsTr("Popup corner")
             subtext: qsTr("Where notification popups appear")
             menuItems: root.positionItems
             active: root.positionItems[Math.max(0, root.positionValues.indexOf(GlobalConfig.notifs.position))]

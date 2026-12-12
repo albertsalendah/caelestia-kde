@@ -34,82 +34,11 @@ BarIcon {
         }
     }
 
-    // The clipboard icon is the one status icon that can keep its popout open: opened by a
-    // click or by the shortcut it is pinned, so it stays until it is dismissed instead of
-    // closing when the pointer leaves the bar.
-    readonly property bool isClipboard: root.iconId === "clipboard"
-    readonly property string openerName: root.isClipboard ? (root.bar?.screen?.name ?? "") : ""
-    property string openerScreen: ""
-    readonly property var clipboardOpener: () => root.openClipboard()
-
-    function showClipboardPopout(pin: bool): void {
-        const popouts = root.popouts;
-        if (!popouts)
-            return;
-
-        popouts.currentName = "clipboard";
-        popouts.currentCenter = root.isHorizontal ? root.mapToItem(null, root.width / 2, 0).x : root.mapToItem(null, 0, root.height / 2).y;
-        popouts.hasCurrent = true;
-        popouts.pinned = pin;
-    }
-
-    function isClipboardPinned(): bool {
-        const popouts = root.popouts;
-        return !!popouts && popouts.hasCurrent && popouts.pinned && popouts.currentName === "clipboard";
-    }
-
-    // A click on the icon: pins the popout, or closes it when it is already pinned.
-    // Set to open on hover, the popout is already there and a click leaves it be.
-    function clickClipboard(): void {
-        if (Config.bar.status.clipboardOpenOnHover)
-            root.showClipboardPopout(false);
-        else if (root.isClipboardPinned())
-            root.popouts.hasCurrent = false;
-        else
-            root.showClipboardPopout(true);
-    }
-
-    // The shortcut: the popout on the clipboard icon, pinned; pressed again it closes.
-    // False without a bar to show it on.
-    function openClipboard(): bool {
-        if (!root.popouts)
-            return false;
-
-        if (root.isClipboardPinned()) {
-            root.popouts.hasCurrent = false;
-            return true;
-        }
-
-        root.showClipboardPopout(true);
-        return true;
-    }
-
-    function registerOpener(): void {
-        if (root.openerName === root.openerScreen)
-            return;
-        root.unregisterOpener();
-        if (root.openerName.length > 0) {
-            Visibilities.registerClipboardOpener(root.openerName, root.clipboardOpener);
-            root.openerScreen = root.openerName;
-        }
-    }
-
-    function unregisterOpener(): void {
-        if (root.openerScreen.length > 0)
-            Visibilities.unregisterClipboardOpener(root.openerScreen, root.clipboardOpener);
-        root.openerScreen = "";
-    }
-
     // Hovering says what the icon is; the menu is the right button's job. The name comes
     // from BarIconMeta so the tooltip and the settings list cannot drift apart.
     tooltip: BarIconMeta.nameOf(root.iconId)
 
     onActivated: {
-        if (root.iconId === "clipboard") {
-            root.clickClipboard();
-            return;
-        }
-
         if (root.iconId === "notifications") {
             // Hovering the bell may have opened the small notification popout already;
             // leaving it open on top of the sidebar makes both panels jitter.
@@ -123,14 +52,26 @@ BarIcon {
 
         // Hover popouts are a convenience, not the only way in: a click opens the same
         // popout when they are disabled.
+        if (root.popouts && root.popouts.hasCurrent && root.popouts.currentName === root.popoutName) {
+            root.popouts.hasCurrent = false;
+            return;
+        }
         root.openPopout(root.popoutName);
+        if (root.popouts)
+            root.popouts.staysOpen = true;
     }
 
     onContextMenuRequested: root.openPopout("statusiconscontext")
 
-    onOpenerNameChanged: root.registerOpener()
-    Component.onCompleted: root.registerOpener()
-    Component.onDestruction: root.unregisterOpener()
+    Component.onCompleted: {
+        if (root.iconId === "clipboard" && root.bar?.screen?.name)
+            Visibilities.registerClipboardIcon(root.bar.screen.name, root);
+    }
+
+    Component.onDestruction: {
+        if (root.iconId === "clipboard" && root.bar?.screen?.name)
+            Visibilities.unregisterClipboardIcon(root.bar.screen.name, root);
+    }
 
     glyphComponent: {
         switch (root.iconId) {
@@ -482,7 +423,6 @@ BarIcon {
         id: clipboardComp
 
         MaterialIcon {
-            animate: true
             text: "content_paste"
             fontScale: root.iconScale
             color: root.colour

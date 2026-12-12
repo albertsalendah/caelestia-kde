@@ -239,6 +239,7 @@ void WorkspaceTrackerEffect::sendFullState()
     }
 }
 
+#if CAELESTIA_KWIN_HAS_DESKTOP_OUTPUT
 void WorkspaceTrackerEffect::onDesktopChanging(
     KWin::VirtualDesktop* desktop, QPointF offset, KWin::EffectWindow* with, KWin::LogicalOutput* output)
 {
@@ -248,6 +249,20 @@ void WorkspaceTrackerEffect::onDesktopChanging(
         sendPayload(desktop->x11DesktopNumber(), static_cast<float>(offset.x()), static_cast<float>(offset.y()), output);
     }
 }
+#else
+void WorkspaceTrackerEffect::onDesktopChanging(
+    KWin::VirtualDesktop* desktop, QPointF offset, KWin::EffectWindow* with)
+{
+    Q_UNUSED(with)
+    // KWin 6.6 switches every desktop together, so the active screen is the one the
+    // switch belongs to. The shell only needs the name to pick which OSD to animate.
+    KWin::LogicalOutput* output = KWin::effects->activeScreen();
+    m_lastChangingOutput = output;
+    if (desktop && m_socket->state() == QLocalSocket::ConnectedState) {
+        sendPayload(desktop->x11DesktopNumber(), static_cast<float>(offset.x()), static_cast<float>(offset.y()), output);
+    }
+}
+#endif
 
 void WorkspaceTrackerEffect::onDesktopChangingCancelled()
 {
@@ -255,6 +270,7 @@ void WorkspaceTrackerEffect::onDesktopChangingCancelled()
     m_lastChangingOutput = nullptr;
 }
 
+#if CAELESTIA_KWIN_HAS_DESKTOP_OUTPUT
 void WorkspaceTrackerEffect::onDesktopChanged(
     KWin::VirtualDesktop* oldDesktop, KWin::VirtualDesktop* newDesktop, KWin::EffectWindow* with, KWin::LogicalOutput* output)
 {
@@ -265,6 +281,18 @@ void WorkspaceTrackerEffect::onDesktopChanged(
         sendPayload(newDesktop->x11DesktopNumber(), 0.0f, 0.0f, output);
     }
 }
+#else
+void WorkspaceTrackerEffect::onDesktopChanged(
+    KWin::VirtualDesktop* oldDesktop, KWin::VirtualDesktop* newDesktop, KWin::EffectWindow* with)
+{
+    Q_UNUSED(oldDesktop)
+    Q_UNUSED(with)
+    m_lastChangingOutput = nullptr;
+    if (newDesktop && m_socket->state() == QLocalSocket::ConnectedState) {
+        sendPayload(newDesktop->x11DesktopNumber(), 0.0f, 0.0f, KWin::effects->activeScreen());
+    }
+}
+#endif
 
 }
 

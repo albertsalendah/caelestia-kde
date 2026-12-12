@@ -32,7 +32,7 @@ const scope = {
     barConfig: { persistent: scene.persistent },
     barEnabled: scene.enabled,
     barPosition: scene.position,
-    Visibilities: { bars: { get: () => ({ contentWidth: scene.contentWidth, visualThickness: scene.visual }) } },
+    Visibilities: { bars: { get: () => ({ contentWidth: scene.contentWidth, exclusiveZone: scene.contentWidth, visualThickness: scene.visual }) } },
     Math,
 };
 function run(name, target) {
@@ -40,8 +40,8 @@ function run(name, target) {
     target[name] = f(scope);
     scope[name] = target[name];
 }
-for (const n of ["edgeInset", "barZone", "marginLeft", "marginRight", "marginTop", "marginBottom", "areaWidth", "areaHeight"]) run(n, gridItem);
-for (const n of ["edgeInset", "barZone", "marginLeft", "marginRight", "marginTop", "marginBottom", "areaWidth", "areaHeight"]) scope[n] = gridItem[n];
+for (const n of ["edgeInset", "barItem", "barZone", "marginLeft", "marginRight", "marginTop", "marginBottom", "areaWidth", "areaHeight"]) run(n, gridItem);
+for (const n of ["edgeInset", "barItem", "barZone", "marginLeft", "marginRight", "marginTop", "marginBottom", "areaWidth", "areaHeight"]) scope[n] = gridItem[n];
 const rootOut = {};
 // cols and rows use gridItem.areaWidth and baseCellWidth of the root
 scope.baseCellWidth = scene.baseW; scope.baseCellHeight = scene.baseH;

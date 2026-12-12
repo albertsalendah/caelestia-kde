@@ -51,6 +51,21 @@ Singleton {
         return false;
     }
 
+    function testRegexPatterns(filterList: var, target: string): bool {
+        if (!filterList || !target)
+            return false;
+        const arr = Array.from(filterList);
+        for (let i = 0; i < arr.length; i++) {
+            const filter = arr[i];
+            if (!isRegex(filter))
+                continue;
+            const re = getRegex(filter);
+            if (re ? re.test(target) : filter === target)
+                return true;
+        }
+        return false;
+    }
+
     function findMatchingIndex(filterList: var, target: string): int {
         if (!filterList || !target)
             return -1;

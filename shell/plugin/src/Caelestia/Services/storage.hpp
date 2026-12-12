@@ -2,6 +2,7 @@
 
 #include <qbytearray.h>
 #include <qbytearrayview.h>
+#include <qfuturewatcher.h>
 #include <qhash.h>
 #include <qpointer.h>
 #include <qqmlintegration.h>
@@ -74,6 +75,7 @@ private:
 
     QList<DiskInfo*> m_disks;
     QPointer<DiskInfo> m_manualPrimaryDisk;
+    QFutureWatcher<AccumHash>* m_futureWatcher = nullptr;
 };
 
 } // namespace caelestia::services

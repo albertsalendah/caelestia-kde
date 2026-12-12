@@ -21,16 +21,10 @@ StyledRect {
     readonly property int urgency: root.modelData?.urgency ?? NotificationUrgency.Normal
     readonly property bool isCritical: root.urgency === NotificationUrgency.Critical
     readonly property bool isLow: root.urgency === NotificationUrgency.Low
-    // Senders put an icon *name* here as often as a path, and the name need not exist: Signal
-    // installs signal-desktop, so image://icon/signal resolves to nothing and Quickshell answers
-    // with a 2px missing-icon placeholder, which is the blocky square that used to show. The
-    // two-argument form returns empty for a miss so the icon falls back to the glyph below.
-    readonly property string imagePath: {
-        const img = modelData?.image ?? "";
-        return img.startsWith("image://icon/") ? Quickshell.iconPath(img.slice("image://icon/".length), true) : img;
-    }
+    readonly property string imagePath: Icons.getNotifImage(modelData?.image ?? "")
     readonly property bool hasImage: root.imagePath !== ""
-    readonly property bool hasAppIcon: (modelData?.appIcon.length ?? 0) > 0
+    readonly property string appIconSource: Icons.getNotifAppIcon(root.modelData?.appIcon ?? "")
+    readonly property bool hasAppIcon: root.appIconSource !== ""
     readonly property int nonAnimHeight: appName.height + summary.implicitHeight + (root.expanded ? Tokens.spacing.extraSmall * 2 + body.height + actions.height + actions.anchors.topMargin : Tokens.spacing.extraSmall + bodyPreview.height) + inner.anchors.margins * 2
     property bool expanded: Config.notifs.openExpanded
     readonly property bool hovered: cardMouse.containsMouse
@@ -221,7 +215,7 @@ StyledRect {
 
                         sourceComponent: ColouredIcon {
                             anchors.fill: parent
-                            source: Icons.getNotifAppIcon(root.modelData?.appIcon ?? "")
+                            source: root.appIconSource
                             colour: root.isCritical ? Colours.palette.m3onError : root.isLow ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
                             layer.enabled: root.modelData?.appIcon?.endsWith("symbolic") ?? false
                         }
@@ -354,7 +348,7 @@ StyledRect {
                 anchors.left: appName.right
                 anchors.leftMargin: Tokens.spacing.small
 
-                text: "Ã¢â‚¬Â¢"
+                text: "•"
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.label.small
             }
@@ -414,7 +408,7 @@ StyledRect {
                 accessibleName: qsTr("Copy the notification text")
                 onClicked: {
                     if (root.modelData) {
-                        Quickshell.clipboardText = root.modelData.body;
+                        Quickshell.clipboardText = root.modelData.displayBody;
                         copyTimer.restart();
                     }
                 }

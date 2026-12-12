@@ -27,6 +27,7 @@ Singleton {
     property bool autoArrange: false
     // Clip full-colour icons to a rounded square.
     property bool roundIcons: true
+    property bool showPreviews: true
     // Draw an outline around every widget, so that one that is empty (or hidden
     // by its own condition) can still be located. Off by default.
     property bool widgetOutlines: false
@@ -50,6 +51,10 @@ Singleton {
     signal arrangeRequested(string screenName, string sortKey)
     signal openIconContextMenu(string screenName, real x, real y, var keys, string inGroup)
     signal openDropMenu(string screenName, real x, real y, var urls, string target, var cell)
+    // An item entered, left or changed screen. Every monitor keeps its own
+    // model of the items it shows, and only this signal tells them to re-sync:
+    // a plain position change is a move inside the grid they already show.
+    signal screenAssignmentsChanged()
 
     function registerController(screenName: string, controller: var): void {
         const next = Object.assign({}, controllers);
@@ -138,7 +143,19 @@ Singleton {
     }
 
     function setPositions(next: var): void {
+        const before = {};
+        for (const key in positions)
+            before[key] = positions[key].screen ?? "";
         positions = next;
+        let assignmentsChanged = false;
+        for (const key in positions)
+            if ((positions[key].screen ?? "") !== (before[key] ?? ""))
+                assignmentsChanged = true;
+        for (const key in before)
+            if (!(key in positions))
+                assignmentsChanged = true;
+        if (assignmentsChanged)
+            screenAssignmentsChanged();
         scheduleSave();
     }
 
@@ -170,6 +187,13 @@ Singleton {
         if (roundIcons === on)
             return;
         roundIcons = on;
+        scheduleSave();
+    }
+
+    function setShowPreviews(on: bool): void {
+        if (showPreviews === on)
+            return;
+        showPreviews = on;
         scheduleSave();
     }
 
@@ -290,6 +314,13 @@ Singleton {
             else if (data.round_icons !== undefined)
                 roundIcons = data.round_icons !== false;
 
+            if (prefs.showPreviews !== undefined)
+                showPreviews = prefs.showPreviews !== false;
+            else if (data.showPreviews !== undefined)
+                showPreviews = data.showPreviews !== false;
+            else if (data.show_previews !== undefined)
+                showPreviews = data.show_previews !== false;
+
             if (prefs.widgetOutlines !== undefined)
                 widgetOutlines = prefs.widgetOutlines === true;
             else if (data.widgetOutlines !== undefined)
@@ -384,7 +415,7 @@ Singleton {
             });
         return JSON.stringify({
             version: 2,
-            prefs: { iconSize, autoArrange, sortKey, roundIcons, widgetOutlines, defaultsSeeded },
+            prefs: { iconSize, autoArrange, sortKey, roundIcons, showPreviews, widgetOutlines, defaultsSeeded },
             items,
             groups: groupList,
             widgets: widgetList

@@ -14,6 +14,8 @@ APP_LIST="$REPO_ROOT/shell/modules/launcher/AppList.qml"
 CONTENT="$REPO_ROOT/shell/modules/launcher/Content.qml"
 KRUNNER_ITEM="$REPO_ROOT/shell/modules/launcher/items/KRunnerItem.qml"
 LAUNCHER_CONFIG="$REPO_ROOT/shell/plugin/src/Caelestia/Config/launcherconfig.hpp"
+LAUNCHER_PANEL="$REPO_ROOT/shell/modules/nexus/pages/panels/LauncherPanel.qml"
+MERGE_HARNESS="$REPO_ROOT/tests/qml/krunner_merge/run.qml"
 
 test_bridge_is_optional_at_build_time() {
     local cmake
@@ -124,6 +126,58 @@ test_krunner_icons_never_reach_the_provider_unresolved() {
         "an unknown icon name must degrade to the fallback"
     assert_contains "$item" 'if (id.startsWith("exec://"))' \
         "executables need an executable glyph rather than a missing-image one"
+}
+
+
+test_merge_keeps_apps_first_and_drops_duplicates() {
+    if ! command -v qml6 >/dev/null 2>&1; then
+        skip_test "qml6 is not installed"
+        return 0
+    fi
+
+    local output status
+    output="$(QT_QPA_PLATFORM=offscreen qml6 "$MERGE_HARNESS" 2>&1)"
+    status="$?"
+    assert_status 0 "$status" "merging KRunner into the app results must keep apps first and drop duplicates"
+    [[ $status -eq 0 ]] || fail_with_output "KRunner merge checks failed" "$output"
+}
+
+test_system_search_is_opt_in() {
+    local config list panel
+    config="$(cat "$LAUNCHER_CONFIG")"
+    list="$(cat "$APP_LIST")"
+    panel="$(cat "$LAUNCHER_PANEL")"
+
+    assert_contains "$config" 'CONFIG_GLOBAL_PROPERTY(bool, krunnerInSearch, false)' \
+        "blending the system search into the normal launcher must be off by default"
+    assert_contains "$panel" 'GlobalConfig.launcher.krunnerInSearch = checked' \
+        "the launcher settings page must expose the switch"
+    assert_contains "$panel" 'reset: ({ node: GlobalConfig.launcher, setting: "krunnerInSearch" })' \
+        "the switch must take part in the per-setting reset"
+    assert_contains "$list" 'function blendsSystemSearch(text: string): bool {' \
+        "the normal mode must own the decision to ask the system"
+    assert_contains "$list" '!text.startsWith(GlobalConfig.launcher.specialPrefix)' \
+        "the launcher's own search prefixes must stay local"
+    assert_contains "$list" 'return MergeResults.mergeResults(apps, root.krunnerResults);' \
+        "the normal mode must append the KRunner results"
+}
+
+test_mixed_rows_keep_enter_working() {
+    local list
+    list="$(cat "$APP_LIST")"
+
+    # A blended list holds both DesktopEntry and KRunner match objects, so the
+    # delegate cannot be the app row unconditionally.
+    assert_contains "$list" 'root.delegate: GlobalConfig.launcher.krunnerInSearch ? mixedItem : appItem' \
+        "the apps state must pick the mixed delegate when the setting is on"
+    assert_contains "$list" 'readonly property bool isKRunner: modelData?.runner !== undefined' \
+        "the mixed row must tell a KRunner match from an app entry"
+    assert_contains "$list" 'function activate(): void {' \
+        "the mixed row must expose activate() for Enter"
+    assert_contains "$list" '(isKRunner ? krunnerRow : appRow).createObject(mixedRow' \
+        "the mixed row must build each kind with its own item"
+    assert_contains "$list" 'onModelDataChanged: rebuild()' \
+        "a recycled row must rebuild for the model it now holds"
 }
 
 run_tests

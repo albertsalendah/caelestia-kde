@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import "components"
+import "components/KeyInput.js" as KeyInput
 import "singletons"
 
 Rectangle {
@@ -59,9 +60,7 @@ Rectangle {
             }
             if (root.firstInput) {
                 loginCard.clearError();
-                if (event.text && event.text !== "" && event.text.length === 1)
-                    root.buffer = event.text;
-
+                root.buffer = KeyInput.firstInputText(event.text);
                 root.firstInput = false;
                 return;
             }
@@ -109,7 +108,7 @@ Rectangle {
                 root.clearBuffer();
                 return;
             }
-            if (event.text && event.text !== "" && event.text.length === 1) {
+            if (KeyInput.isPrintable(event.text)) {
                 loginCard.clearError();
                 root.buffer += event.text;
             }

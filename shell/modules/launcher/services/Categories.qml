@@ -65,9 +65,43 @@ QtObject {
         if (categoryId === "all")
             return all;
         if (categoryId === "favorites")
-            return all.filter(a => Strings.testRegexList(GlobalConfig.launcher.favouriteApps, a.id));
+            return root.favouriteApps(all);
         if (categoryId === "other")
             return all.filter(a => root.categoryForApp(a) === "other");
         return all.filter(a => root.categoryForApp(a) === categoryId);
+    }
+
+    /// Pinned apps in the order they were pinned, so dragging a tile can persist a new
+    /// order. Entries that only match by regex have no position of their own, so they
+    /// follow the literal ones in the app list's order.
+    function favouriteApps(all: list<var>): list<var> {
+        const entries = Array.from(GlobalConfig.launcher.favouriteApps ?? []);
+        const byId = new Map();
+        for (const app of all) {
+            if (!byId.has(app.id))
+                byId.set(app.id, app);
+        }
+
+        const ordered = [];
+        const seen = new Set();
+        for (const entry of entries) {
+            if (Strings.isRegex(entry) || seen.has(entry))
+                continue;
+            const app = byId.get(entry);
+            if (!app)
+                continue;
+            ordered.push(app);
+            seen.add(app.id);
+        }
+
+        for (const app of all) {
+            if (seen.has(app.id))
+                continue;
+            if (Strings.testRegexList(entries, app.id)) {
+                ordered.push(app);
+                seen.add(app.id);
+            }
+        }
+        return ordered;
     }
 }

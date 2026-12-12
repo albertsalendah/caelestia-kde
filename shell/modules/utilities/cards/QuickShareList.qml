@@ -231,7 +231,7 @@ StyledRect {
                     StyledText {
                         Layout.fillWidth: true
                         Layout.rightMargin: Tokens.spacing.extraSmall
-                        text: qsTr("%1 at %2").arg(modelData.fileName).arg(Qt.formatDateTime(new Date(modelData.timestamp * 1000), Qt.locale()))
+                        text: qsTr("%1 at %2").arg(modelData.fileName).arg(new Date(modelData.timestamp * 1000).toLocaleString(Time.locale, "d MMM, hh:mm"))
                         color: Colours.palette.m3onSurfaceVariant
                         elide: Text.ElideRight
                     }

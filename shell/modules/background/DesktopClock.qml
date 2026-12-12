@@ -266,7 +266,7 @@ Item {
                     id: dateTextCompact
 
                     anchors.centerIn: parent
-                    text: Time.format("dddd, MMMM d")
+                    text: Time.format(Time.longDateFormat)
                     font: Tokens.font.clock.size(Tokens.font.body.medium.pointSize * root.compactScale).letterSpacing(1).weight(Font.Medium).family(root.sansFont).build()
                     color: root.safeSecondary
                 }
@@ -342,7 +342,7 @@ Item {
                     id: dateTextStacked
 
                     anchors.centerIn: parent
-                    text: Time.format("ddd, MMM d").toUpperCase()
+                    text: Time.format(Time.shortDateFormat).toUpperCase()
                     font: Tokens.font.clock.size(Tokens.font.label.large.pointSize * root.stackedScale).letterSpacing(2).weight(Font.Bold).family(root.sansFont).build()
                     color: root.safePrimary
                 }

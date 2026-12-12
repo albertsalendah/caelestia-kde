@@ -3,7 +3,16 @@ export PATH="$HOME/.local/bin:$PATH"
 
 set -uo pipefail
 
-die()  { echo "[FATAL] $*" >&2; exit 1; }
+die()  {
+    echo "[FATAL] $*" >&2
+    # A failure is news the page has to be able to report. RECORDING is only set once the
+    # lock is held, so a run that never started leaves the previous outcome alone.
+    if [ "${RECORDING:-0}" -eq 1 ]; then
+        record last-update failed "${UPDATE_LABEL:-}" 1
+        clear_progress
+    fi
+    exit 1
+}
 info() { echo "[INFO]  $*"; }
 ok()   { echo "[OK]    $*"; }
 warn() { echo "[WARN]  $*"; }
@@ -116,6 +125,11 @@ system_update() {
     if [[ "${CAELESTIA_UPDATE_SYSTEM:-0}" != "1" ]]; then
         info "Not updating the system packages: this update only touches Caelestia."
         info "To include them, turn on 'Update the System' on the Updates page, or set CAELESTIA_UPDATE_SYSTEM=1."
+        # install.env carries the installer's answer (SKIP_SYSTEM_UPDATE=true). Here the answer is
+        # already what happens by default, and only the explicit switch above can override it.
+        if [[ "${SKIP_SYSTEM_UPDATE:-false}" == "true" ]]; then
+            info "This install opted out of system upgrades (SKIP_SYSTEM_UPDATE=true); that answer is kept."
+        fi
         return 0
     fi
 
@@ -302,25 +316,10 @@ else
         BRANCH="main"
     fi
 fi
-if ! git ls-remote --exit-code --heads "$REPO_URL" "$BRANCH" >/dev/null 2>&1; then
-    if [ "$IS_FORK" -eq 1 ]; then
-        die "Branch '$BRANCH' does not exist on $REPO_URL."
-    fi
-    echo "Warning: Branch '$BRANCH' does not exist on remote. Falling back to 'main'."
-    BRANCH="main"
-fi
 
-if [ -n "$TARGET_REF" ]; then
-    if git ls-remote --exit-code --tags "$REPO_URL" "$TARGET_REF" >/dev/null 2>&1; then
-        TARGET_KIND="tag"
-    elif { [ "$BRANCH" = "dev" ] || [ "$IS_FORK" -eq 1 ]; } && [[ "$TARGET_REF" =~ ^[0-9a-f]{7,40}$ ]]; then
-        # Dev can also install or revert to a specific commit, not just a tag.
-        TARGET_KIND="commit"
-    else
-        echo "Warning: Version tag '$TARGET_REF' not found on remote. Ignoring target and using branch head."
-        TARGET_REF=""
-    fi
-fi
+# A query must never sit waiting for credentials nobody can type.
+export GIT_TERMINAL_PROMPT=0
+
 UPD_DIR="$HOME/.config/caelestia-update"
 
 # Prevent concurrent update runs from racing on git/CMake/config writes. This helper is
@@ -331,16 +330,19 @@ LOCK_DIR="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/caelestia-$UID"
 if ! install -d -m 700 "$LOCK_DIR" 2>/dev/null || [ -L "$LOCK_DIR" ] || [ ! -O "$LOCK_DIR" ]; then
     die "Could not secure the update lock directory at $LOCK_DIR."
 fi
-exec 9>"$LOCK_DIR/update.lock"
-flock -n 9 || { echo "Another Caelestia update is already running."; exit 1; }
-
-echo "---------------------------------------------"
-if [ -n "$TARGET_REF" ]; then
-    echo "  Caelestia Update (Branch: $BRANCH, Target: $TARGET_REF)"
+if command -v flock >/dev/null 2>&1; then
+    if ! { exec 9>"$LOCK_DIR/update.lock"; }; then
+        die "Could not open the update lock at $LOCK_DIR/update.lock."
+    fi
+    flock -n 9 || { echo "Another Caelestia update is already running."; exit 1; }
 else
-    echo "  Caelestia Update (Branch: $BRANCH)"
+    # Without flock the message below used to look like a concurrent run. Two runs at
+    # once corrupt a checkout, so it is still worth saying out loud.
+    echo "Warning: flock is missing (util-linux); two updates started at once cannot be told apart." >&2
 fi
-echo "---------------------------------------------"
+# From here on this run owns the recorded outcome: a failure below is what the page has
+# to report, so `die` records it. A run that never held the lock leaves the last one alone.
+RECORDING=1
 
 # What this run is for, named the way a reader would: the version when one was asked for,
 # otherwise the channel.
@@ -354,6 +356,50 @@ if [ "$STAGE_REQUEST" -eq 0 ]; then
     rm -f "$STATE_DIR/staged-update" 2>/dev/null || true
 fi
 
+echo "---------------------------------------------"
+if [ -n "$TARGET_REF" ]; then
+    echo "  Caelestia Update (Branch: $BRANCH, Target: $TARGET_REF)"
+else
+    echo "  Caelestia Update (Branch: $BRANCH)"
+fi
+echo "---------------------------------------------"
+
+# git ls-remote exits 2 when no ref matched and something else when the query itself
+# failed. Only the first is an answer: treating an unreachable remote as "this branch is
+# gone" is how a dev install silently moved itself to main.
+BRANCH_STATUS=0
+git ls-remote --exit-code --heads "$REPO_URL" "$BRANCH" >/dev/null 2>&1 || BRANCH_STATUS=$?
+if [ "$BRANCH_STATUS" -eq 2 ]; then
+    # A fork has no main of its own to fall back to: main is upstream's branch.
+    if [ "$IS_FORK" -eq 1 ]; then
+        die "Branch '$BRANCH' does not exist on $REPO_URL."
+    fi
+    echo "Warning: Branch '$BRANCH' does not exist on remote. Falling back to 'main'."
+    BRANCH="main"
+elif [ "$BRANCH_STATUS" -ne 0 ]; then
+    die "Could not reach $REPO_URL to verify branch '$BRANCH'. Check your connection and run the update again."
+fi
+
+if [ -n "$TARGET_REF" ]; then
+    TAG_STATUS=0
+    git ls-remote --exit-code --tags "$REPO_URL" "$TARGET_REF" >/dev/null 2>&1 || TAG_STATUS=$?
+    if [ "$TAG_STATUS" -eq 0 ]; then
+        TARGET_KIND="tag"
+    elif { [ "$BRANCH" = "dev" ] || [ "$IS_FORK" -eq 1 ]; } && [[ "$TARGET_REF" =~ ^[0-9a-f]{7,40}$ ]]; then
+        # Dev can also install or revert to a specific commit, not just a tag.
+        TARGET_KIND="commit"
+    elif [ "$TAG_STATUS" -eq 2 ]; then
+        echo "Warning: Version tag '$TARGET_REF' not found on remote. Ignoring target and using branch head."
+        TARGET_REF=""
+    else
+        die "Could not reach $REPO_URL to verify version '$TARGET_REF'. Check your connection and run the update again."
+    fi
+fi
+
+# Named again after the fallbacks, so the record describes what was installed rather than
+# what was asked for.
+UPDATE_LABEL="${TARGET_REF:-$BRANCH}"
+
 # Which half owns this install: /usr/bin is a package, anything else a checkout. Nothing
 # is probed on disk, so it stays right whatever the package is called.
 SELF_DIR="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)"
@@ -361,6 +407,18 @@ PACKAGED=0
 case "$SELF_DIR" in
     /usr/bin) PACKAGED=1 ;;
 esac
+
+# The answers the installer collected decide what the deploy and build steps are allowed
+# to put on the machine - the fish config, the Thunar integration, the lock screen. They
+# were honoured by an install and by update.sh; without this an update re-applied the ones
+# the user had declined. Exported, so the steps and the packaged `caelestia install` see
+# the same answers.
+if [ -f "$HOME/.config/caelestia-kde/install.env" ]; then
+    set -a
+    # shellcheck disable=SC1091
+    . "$HOME/.config/caelestia-kde/install.env"
+    set +a
+fi
 
 # A package install needs none of these; its branch below hands off to the package manager.
 if [ "$PACKAGED" -eq 0 ]; then
@@ -408,9 +466,10 @@ if [ "$STAGE_REQUEST" -eq 1 ]; then
     info "Downloading the packages this update needs..."
     if sudo pacman -Syuw --noconfirm; then
         record staged-update staged "$UPDATE_LABEL"
-        clear_progress
         ok "Downloaded. Run the update again to install it."
         stage 1 1 "Downloaded"
+        # The run is over, so the record that says what it is doing has to go with it.
+        clear_progress
         exit 0
     else
         STAGE_STATUS=$?
@@ -467,14 +526,21 @@ if [ "$PACKAGED" -eq 1 ]; then
         record last-update failed "$UPDATE_LABEL" "$PACKAGE_STATUS"
     fi
     clear_progress
-    exit 0
+    # The status is this run's: reporting success for a package update that failed hides
+    # it from every caller that looks at the exit code.
+    exit "$PACKAGE_STATUS"
 fi
 
 # Primes escalation once and refreshes it in the background, so the root work below never
 # prompts again, even after a long build.
 if [ "$EUID" -ne 0 ]; then
-    # Determine the best interactive helper for the initial prompt.
-    if [ -t 1 ]; then
+    # Determine the best interactive helper for the initial prompt. Privileges that are
+    # already granted - a passwordless rule, or a timestamp another run left behind - need
+    # no prompt at all; asking anyway is how a machine with NOPASSWD still popped a dialog.
+    if /usr/bin/sudo -n true 2>/dev/null; then
+        info "Using administrator privileges that are already granted."
+        SUDO_ASK_CMD=()  # Nothing to prime, and nothing for the keepalive to refresh.
+    elif [ -t 1 ]; then
         SUDO_ASK_CMD=(/usr/bin/sudo -v)
     elif command -v ksshaskpass &> /dev/null; then
         use_cached_askpass "$(command -v ksshaskpass)" || true
@@ -515,7 +581,7 @@ if [ "$EUID" -ne 0 ]; then
 fi
 
 # 1. Fetch from GitHub
-stage 1 5 "Fetching updates from GitHub"
+stage 1 6 "Fetching updates from GitHub"
 info "Checking for local repository cache..."
 
 export BACKUP_DIR="$UPD_DIR/backups/$(date +%Y%m%d_%H%M%S)"
@@ -531,8 +597,9 @@ else
     if git rev-parse HEAD >/dev/null 2>&1; then
         git reset --hard -q HEAD || die "Failed to reset repository state"
     fi
-    # Keep the build folders: they are ignored files, so -x would delete them, and every update
-    # would then compile the whole shell again. ninja rebuilds only what changed.
+    # Everything this user could have put in here goes, except the build trees:
+    # prepare_build_dir() starts from scratch when they are missing, so cleaning them
+    # turned every update into a full rebuild of the shell and the KWin effect.
     git clean -fdx -q -e shell/build -e shell/kwin-effects/workspace-tracker/build
     git remote set-url origin "$REPO_URL"
 fi
@@ -593,9 +660,9 @@ fi
 
 # 2. System update via Polkit (only when asked for: see system_update above)
 if [[ "${CAELESTIA_UPDATE_SYSTEM:-0}" == "1" ]]; then
-    stage 2 5 "Updating system packages"
+    stage 2 6 "Updating system packages"
 else
-    stage 2 5 "Skipping system update"
+    stage 2 6 "Skipping system update"
 fi
 echo
 echo "---------------------------------------------"
@@ -617,7 +684,7 @@ if [[ -f "$BUNDLE_DIR/scripts/lib/update-state.sh" ]]; then
 fi
 
 # 4. Deploy Configs
-stage 3 5 "Deploying configuration files"
+stage 3 6 "Deploying configuration files"
 echo
 echo "---------------------------------------------"
 echo "  Step 2 - Deploy Configs"
@@ -627,11 +694,20 @@ if [[ "${CAELESTIA_SKIP_DEPLOY:-0}" == "1" ]]; then
 else
     run_stage 900 bash "$UPD_DIR/repo/scripts/03-deploy-configs.sh" || die "Config deployment failed or timed out."
 fi
-stage 3 5 "Configuration files deployed"
+stage 3 6 "Configuration files deployed"
 
 # 5. Build Shell
-stage 4 5 "Building the shell"
-echo
+stage 4 6 "Building the shell"
+
+# What the shell was built from before this run. It has to be read before the build:
+# 08-build-shell.sh records the revision it installs, so reading afterwards would compare
+# the new revision with itself and always answer "nothing changed".
+#
+# ~/.config, not $XDG_CONFIG_HOME: the install puts the shell's config tree there whatever
+# the variable says (install_shell_config), so a path derived from XDG_CONFIG_HOME would
+# name a directory nothing ever writes and every update would look like a rebuilt shell.
+QUICKSHELL_DIR="$HOME/.config/quickshell/caelestia"
+PREV_REV="$(cat "$QUICKSHELL_DIR/.current_commit" 2>/dev/null || true)"
 echo "---------------------------------------------"
 echo "  Step 3 - Build Caelestia Shell UI"
 echo "---------------------------------------------"
@@ -656,12 +732,18 @@ else
     fi
 fi
 
-# 6. Record which revision is actually installed.
-#
-# The previous value is kept first: comparing the two afterwards is how step 7 knows
-# whether the update touched the shell or only the rest of the config.
-QUICKSHELL_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/caelestia"
-PREV_REV="$(cat "$QUICKSHELL_DIR/.current_commit" 2>/dev/null || true)"
+# 6. System tweaks, exactly as update.sh re-applies them. They only fill in what is
+# missing (a color scheme, a shell, an avatar link): the install-time preferences they
+# also set are skipped unless this is a fresh install, so an update cannot undo a choice
+# made after it.
+stage 5 6 "Re-applying system tweaks"
+echo
+echo "---------------------------------------------"
+echo "  Step 4 - System Tweaks"
+echo "---------------------------------------------"
+run_stage 300 bash "$UPD_DIR/repo/scripts/09-system-tweaks.sh" || warn "System tweaks step reported errors (non-fatal)."
+
+# 7. Record which revision is actually installed.
 #
 # record_installed_revision() refuses under CAELESTIA_SKIP_BUILD=1: the checkout moved
 # but the shell was deliberately not rebuilt, so the new revision would describe a state
@@ -677,7 +759,7 @@ elif [[ "${CAELESTIA_SKIP_BUILD:-0}" == "1" ]]; then
     info "Shell build skipped; the recorded revision still describes the running shell."
 fi
 
-# 7. Offer to apply the update (#1238).
+# 8. Offer to apply the update (#1238).
 #
 # Nothing is restarted silently: a shell restart is not always the right answer.
 # When the update touched shell/, the compiled plugin (.so) cannot be swapped under
@@ -772,7 +854,7 @@ else
     fi
 fi
 
-stage 5 5 "Finishing up"
+stage 6 6 "Finishing up"
 record last-update ok "$UPDATE_LABEL" 0 "${NEEDS_LOGOUT:-0}"
 clear_progress
 echo

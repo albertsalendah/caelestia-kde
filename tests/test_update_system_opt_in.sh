@@ -93,8 +93,8 @@ test_the_update_asks_for_the_system_update_only_through_the_function() {
     script="$(cat "$UPDATE")"
 
     assert_eq "1" "$(grep -c '^system_update$' "$UPDATE")" "step 2 should call system_update once"
-    assert_contains "$script" 'stage 2 5 "Skipping system update"' "the page should be told the step was skipped"
-    assert_contains "$script" 'stage 2 5 "Updating system packages"' "and told when the step runs"
+    assert_contains "$script" 'stage 2 6 "Skipping system update"' "the page should be told the step was skipped"
+    assert_contains "$script" 'stage 2 6 "Updating system packages"' "and told when the step runs"
     assert_eq "2" "$(grep -c 'sudo pacman -Syu --noconfirm' "$UPDATE")" "pacman -Syu stays in the function and in the package-managed branch only"
 }
 

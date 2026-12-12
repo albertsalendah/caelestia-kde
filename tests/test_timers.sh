@@ -10,7 +10,7 @@ TIMERS="$REPO_ROOT/shell/services/Timers.qml"
 CARD="$REPO_ROOT/shell/modules/utilities/cards/TimersCard.qml"
 CONTENT="$REPO_ROOT/shell/modules/utilities/Content.qml"
 SCHEMA="$REPO_ROOT/shell/plugin/src/Caelestia/Config/utilitiesconfig.hpp"
-PANEL_PAGE="$REPO_ROOT/shell/modules/nexus/pages/utilities/UtilitiesPanelPage.qml"
+PANEL_PAGE="$REPO_ROOT/shell/modules/nexus/pages/panels/UtilitiesPanel.qml"
 SERVICES_PAGE="$REPO_ROOT/shell/modules/nexus/pages/ServicesPage.qml"
 LOADER="$REPO_ROOT/shell/modules/ServiceLoader.qml"
 AI="$REPO_ROOT/shell/modules/sidebar/AiAssistant.qml"
@@ -176,7 +176,7 @@ test_the_card_and_its_setting_exist() {
     assert_file_contains "$CONTENT" 'const visible = [...layout.children].filter(card => card.visible' \
         "and the height the drawer animates to is read from the layout, not from a second list of names"
     assert_file_contains "$SCHEMA" "showTimers" "the card can be turned off"
-    assert_file_contains "$PANEL_PAGE" 'setting: "showTimers"' "from the utilities panel page"
+    assert_file_contains "$PANEL_PAGE" 'setting: "showTimers"' "from the quick toggle page"
 }
 
 # Enter starts a timer. Losing focus does not: `editingFinished` fires for both, and a

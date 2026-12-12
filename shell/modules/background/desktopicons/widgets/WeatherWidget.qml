@@ -100,7 +100,7 @@ DesktopWidget {
 
                     StyledText {
                         Layout.fillWidth: true
-                        text: forecastRow.day ? new Date(forecastRow.day.date).toLocaleDateString(Qt.locale(), "ddd") : ""
+                        text: forecastRow.day ? new Date(forecastRow.day.date).toLocaleDateString(Time.locale, "ddd") : ""
                         color: Colours.palette.m3onSurfaceVariant
                         font: Tokens.font.label.medium
                         elide: Text.ElideRight

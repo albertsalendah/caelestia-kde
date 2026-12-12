@@ -51,7 +51,7 @@ PageBase {
     /// and the layout cannot disagree about what a corner is called.
     readonly property list<string> cornerValues: Corner.VALUES
 
-    title: qsTr("Toasts")
+    title: qsTr("System toasts")
     isSubPage: true
 
     ColumnLayout {
@@ -67,7 +67,7 @@ PageBase {
 
         SelectRow {
             first: true
-            label: qsTr("Show in fullscreen")
+            label: qsTr("Show toasts in fullscreen")
             subtext: qsTr("Allow toasts over fullscreen apps")
             menuItems: root.fullscreenItems
             active: root.fullscreenItems[Math.max(0, root.fullscreenValues.indexOf(GlobalConfig.utilities.toasts.fullscreen))]

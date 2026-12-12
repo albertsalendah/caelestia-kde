@@ -95,7 +95,9 @@ ColumnLayout {
                         return time;
                     const date = new Date(...matches.slice(1));
                     date.setMonth(date.getMonth() - 1);
-                    return qsTr("Recording at %1").arg(Qt.formatDateTime(date, Qt.locale()));
+                    const dateStr = date.toLocaleDateString(Time.locale, Locale.ShortFormat);
+                    const timeStr = date.toLocaleTimeString(Time.locale, Units.twelveHourClock ? "h:mm a" : "hh:mm");
+                    return qsTr("Recording at %1").arg(`${dateStr} ${timeStr}`);
                 }
                 color: Colours.palette.m3onSurfaceVariant
                 elide: Text.ElideRight

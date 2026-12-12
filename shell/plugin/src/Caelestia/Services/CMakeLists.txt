@@ -126,6 +126,7 @@ qml_module(caelestia-services
         KF6::PulseAudioQt
         caelestia-core
         caelestia-config
+        caelestia-util
 )
 
 if(KF6Runner_FOUND)

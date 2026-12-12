@@ -176,21 +176,77 @@ Singleton {
         return "air";
     }
 
+    function resolveNotifIconPath(icon: string, fallback: string): string {
+        const raw = icon.startsWith("/") ? icon : icon.slice("file://".length);
+        // Strip URI query/fragment so ?.png cannot bypass the extension allowlist.
+        const path = raw.split(/[?#]/)[0];
+        const dot = path.lastIndexOf(".");
+        const extension = dot < 0 ? "" : path.slice(dot + 1).toLowerCase();
+        if (!notificationIconExtensions.includes(extension))
+            return fallback;
+
+        return `file://${path}`;
+    }
+
     // The spec lets app_icon be a file:// URI or an absolute path as well as a theme
     // icon name (Electron apps send the path to their bundled PNG). The sender chooses
     // that path, so it is only read when it names a picture: otherwise any file on the
     // machine is something a notification could ask the shell to open.
     function getNotifAppIcon(icon: string): string {
-        if (!icon.startsWith("file://") && !icon.startsWith("/"))
-            return Quickshell.iconPath(icon);
+        if (!icon)
+            return "";
 
-        const path = icon.startsWith("/") ? icon : icon.slice("file://".length);
-        const dot = path.lastIndexOf(".");
-        const extension = dot < 0 ? "" : path.slice(dot + 1).toLowerCase();
-        if (!notificationIconExtensions.includes(extension))
-            return Quickshell.iconPath("application-x-executable");
+        if (!icon.startsWith("file://") && !icon.startsWith("/")) {
+            const themed = Quickshell.iconPath(icon, true);
+            if (themed)
+                return themed;
+            return root.notifDesktopIcon(icon);
+        }
 
-        return icon.startsWith("/") ? `file://${path}` : icon;
+        return root.resolveNotifIconPath(icon, Quickshell.iconPath("application-x-executable"));
+    }
+
+    // AppImage and Electron packages (e.g. WeChat, Signal) often emit an app_icon
+    // theme name that isn't installed in the active icon theme while their .desktop
+    // entry points directly to a bundled PNG/SVG.
+    function notifDesktopIcon(name: string): string {
+        const apps = DesktopEntries.applications.values;
+        const wanted = name.toLowerCase();
+        if (!wanted)
+            return "";
+
+        const entry = DesktopEntries.heuristicLookup(name)
+            ?? apps.find(e => {
+                const stem = e.id.toLowerCase().replace(/\.desktop$/, "");
+                return stem === wanted
+                    || stem.endsWith(`.${wanted}`)
+                    || stem.split(/[-._]/).includes(wanted)
+                    || (e.startupClass ?? "").toLowerCase() === wanted;
+            })
+            ?? null;
+        const icon = entry?.icon ?? "";
+        if (!icon)
+            return "";
+
+        if (icon.startsWith("/") || icon.startsWith("file://"))
+            return root.resolveNotifIconPath(icon, "");
+
+        return Quickshell.iconPath(icon, true);
+    }
+
+    function getNotifImage(img: string): string {
+        if (!img)
+            return "";
+
+        if (img.startsWith("image://icon/")) {
+            const name = img.slice("image://icon/".length);
+            return Quickshell.iconPath(name, true) || root.notifDesktopIcon(name);
+        }
+
+        if (img.startsWith("file://") || img.startsWith("/"))
+            return root.resolveNotifIconPath(img, "");
+
+        return img;
     }
 
     function getNotifIcon(summary: string, urgency: int): string {

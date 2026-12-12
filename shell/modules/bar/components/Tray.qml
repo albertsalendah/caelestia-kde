@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Caelestia.Config
 import qs.components
@@ -13,43 +14,74 @@ Item {
     readonly property alias layout: layout
     readonly property alias expandIcon: expandIcon
 
-    // The icons sit inside a pill of their own, so the space around them is a step wider
-    // than the inset the other bar widgets use: at the medium inset the row read as pinned
-    // to the edge of the pill rather than held in it.
-    // The fork has no inset at the two ends: the first item and the last already sit on rounded
-    // surfaces of their own (the large inset, 16, and then the small one, 8, still read as a gap
-    // before the first item and after the last). An icon with no surface of its own at an end
-    // touches the edge of the tray.
-    readonly property int padding: 0
-    readonly property int spacing: root.hasBackground ? Tokens.spacing.small : 0
+    readonly property int padding: root.hasBackground && widgetItems.count > 0 ? Tokens.padding.large : (widgetItems.count > 0 ? Tokens.padding.small : 0)
+    readonly property int spacing: Tokens.spacing.small
 
-    // When the tray owns the right-zone widgets it is the one system tray for
-    // the bar, and it draws a single surface behind all of them. Without extra
-    // widgets it keeps the old standalone-tray look.
     property var widgetEntries: []
     property var widgetDelegate: null
     property bool showTrayIcons: true
-    readonly property bool unified: root.widgetEntries.length > 0
-    readonly property bool hasBackground: Config.bar.tray.background || root.unified
+    property string zone: "right"
+    property bool expanded: false
+    property bool inlineClosing: false
+    readonly property bool hasBackground: Config.bar.tray.background
+    readonly property bool inlineMode: Config.bar.tray.compact && Config.bar.tray.style === "inline"
+    readonly property var inlineExtraEntries: {
+        if (Config.bar.tray.compact && (!root.inlineMode || (!root.expanded && !root.inlineClosing)))
+            return [];
+        const extra = [];
+        const seen = {};
+        for (const entry of root.widgetEntries)
+            seen[entry.id] = true;
+        if (root.showTrayIcons) {
+            for (const item of TrayRegistry.overflowItems) {
+                const key = TrayRegistry.keyOfItem(item);
+                const id = TrayRegistry.rowOf(key);
+                if (seen[id])
+                    continue;
+                seen[id] = true;
+                extra.push({
+                    id: id,
+                    kind: "trayItem",
+                    key: key,
+                    enabled: true,
+                    zone: root.zone,
+                    systemTray: false,
+                    draggable: true
+                });
+            }
+        }
+        for (const widget of BarWidgets.overflowWidgets(GlobalConfig.bar)) {
+            if (!seen[widget.id])
+                extra.push(widget);
+        }
+        return extra;
+    }
+    readonly property var effectiveEntries: root.widgetEntries.concat(root.inlineExtraEntries)
 
     property var popouts
     readonly property bool isHorizontal: Config.bar.position === "top" || Config.bar.position === "bottom"
-    readonly property int barThickness: Math.round(Tokens.sizes.bar.innerWidth * Math.max(0.6, !isNaN(Config.bar.scale) ? Config.bar.scale : 1.0))
+    readonly property int barThickness: BarWidgets.barThickness
 
     readonly property bool hasOverflow: (root.showTrayIcons && TrayRegistry.overflowCount > 0) || BarWidgets.overflowWidgets(GlobalConfig.bar).length > 0
     // Only show the chevron when the overflow box actually holds icons or widgets;
     // dragging off the bar opens the box as a drop target on its own.
-    readonly property bool showArrow: root.hasOverflow
+    readonly property bool showArrow: Config.bar.tray.compact && root.hasOverflow
+
+    readonly property bool dropTargetActive: TrayDrag.active && BarWidgets.isContainerAllowed(TrayDrag.kind === "icon" ? TrayRegistry.rowOf(TrayDrag.key) : TrayDrag.widgetId)
 
     readonly property real nonAnimHeight: {
         if (isHorizontal)
             return barThickness;
+        if (widgetItems.count === 0 && !root.showArrow)
+            return root.dropTargetActive ? barThickness : 0;
         return arrowSize + arrowGap + layout.implicitHeight + padding * 2;
     }
 
     readonly property real nonAnimWidth: {
         if (!isHorizontal)
             return barThickness;
+        if (widgetItems.count === 0 && !root.showArrow)
+            return root.dropTargetActive ? barThickness : 0;
         return arrowSize + arrowGap + layout.implicitWidth + padding * 2;
     }
 
@@ -60,7 +92,7 @@ Item {
     // The chevron sits on the bar, outside the surface the icons share, and is the
     // only thing that makes the surface start further in.
     readonly property real arrowSize: root.showArrow && expandIcon.item ? (root.isHorizontal ? expandIcon.item.implicitWidth : expandIcon.item.implicitHeight) : 0
-    readonly property real arrowGap: root.showArrow && expandIcon.item ? root.spacing : 0
+    readonly property real arrowGap: root.showArrow && expandIcon.item && widgetItems.count > 0 ? root.spacing : 0
 
     // The child of the row nearest the point, among the ones that can take the drop:
     // dropping between two icons still has somewhere to go.
@@ -177,6 +209,16 @@ Item {
     // can be picked from without the pointer having to stay on them. Clicking it again
     // — or clicking anywhere else — closes it.
     function toggleOverflow(): void {
+        if (!Config.bar.tray.compact)
+            return;
+
+        if (root.inlineMode) {
+            if (!root.hasOverflow && !root.expanded)
+                return;
+            root.expanded = !root.expanded;
+            return;
+        }
+
         if (!root.popouts)
             return;
 
@@ -199,7 +241,7 @@ Item {
         const own = root.ownPoint(x, y);
         const p = root.mapFromItem(null, own.x, own.y);
         const reach = Math.round(root.barThickness * 0.5);
-        return p.x >= -reach && p.y >= -reach && p.x <= root.width + reach && p.y <= root.height + reach;
+        return p.x >= -4 && p.y >= -reach && p.x <= root.width + 4 && p.y <= root.height + reach;
     }
 
     // A drag that starts in the box is lifted from the popout's window and released
@@ -240,15 +282,25 @@ Item {
         const target = root.dropTarget(source.kind, source.kind === "icon" ? source.key : source.widgetId, x, y);
         const id = source.kind === "icon" ? TrayRegistry.rowOf(source.key) : source.widgetId;
         const beforeId = target?.id ?? "";
+        if (source.kind !== "icon") {
+            BarPlacements.setPlacement(id, BarPlacements.trayZone, {
+                beforeId: beforeId,
+                inStatusPill: false
+            });
+            if (root.inlineMode)
+                root.expanded = true;
+            return;
+        }
         // A drop on an icon takes that icon's place. One on empty bar space only says the
         // icon belongs on the bar, so its own place is kept where it has one.
         BarPlacements.setPlacement(id, "bar", {
-            zone: beforeId || source.kind === "widget" ? "right" : undefined,
-            beforeId: beforeId
+            zone: beforeId ? root.zone : undefined,
+            beforeId: beforeId,
+            inStatusPill: false
         });
     }
 
-    visible: height > 0
+    visible: (implicitWidth > 0 && implicitHeight > 0) || root.dropTargetActive
 
     implicitWidth: isHorizontal ? nonAnimWidth : barThickness
     implicitHeight: isHorizontal ? barThickness : nonAnimHeight
@@ -257,9 +309,41 @@ Item {
     onHeightChanged: root.followBox()
     onXChanged: root.followBox()
     onYChanged: root.followBox()
+    onExpandedChanged: {
+        if (root.inlineMode && root.isHorizontal) {
+            layoutSlide.stop();
+            if (root.expanded) {
+                root.inlineClosing = false;
+                layout.reveal = 0;
+                layoutSlide.to = 1;
+                layoutSlide.restart();
+            } else if (layout.width > 0) {
+                root.inlineClosing = true;
+                layoutSlide.to = 0;
+                layoutSlide.restart();
+            } else {
+                root.inlineClosing = false;
+                layout.reveal = 0;
+            }
+        } else {
+            layoutSlide.stop();
+            root.inlineClosing = false;
+            layout.reveal = 1;
+        }
+    }
+    onInlineModeChanged: {
+        if (!root.inlineMode) {
+            root.expanded = false;
+            root.inlineClosing = false;
+            layout.reveal = 1;
+        }
+    }
     onHasOverflowChanged: {
-        if (!root.hasOverflow && !TrayDrag.active)
-            root.closeEmptyOverflow();
+        if (!root.hasOverflow) {
+            root.expanded = false;
+            if (!TrayDrag.active)
+                root.closeEmptyOverflow();
+        }
     }
 
     Component.onCompleted: TrayDrag.register(root)
@@ -271,10 +355,12 @@ Item {
     Connections {
         function onActiveChanged(): void {
             if (TrayDrag.active) {
-                Qt.callLater(() => {
-                    if (TrayDrag.active)
-                        root.openOverflow();
-                });
+                if (Config.bar.tray.compact && !root.inlineMode) {
+                    Qt.callLater(() => {
+                        if (TrayDrag.active && Config.bar.tray.compact && !root.inlineMode)
+                            root.openOverflow();
+                    });
+                }
             } else if (!root.hasOverflow) {
                 root.closeEmptyOverflow();
             }
@@ -291,10 +377,8 @@ Item {
         visible: root.showArrow
         active: root.showArrow
 
-        anchors.left: root.isHorizontal ? parent.left : undefined
-        anchors.top: root.isHorizontal ? undefined : parent.top
-        anchors.verticalCenter: root.isHorizontal ? parent.verticalCenter : undefined
-        anchors.horizontalCenter: root.isHorizontal ? undefined : parent.horizontalCenter
+        x: root.isHorizontal ? (root.inlineMode ? root.width - width : 0) : Math.round((root.width - width) / 2)
+        y: root.isHorizontal ? Math.round((root.height - height) / 2) : (root.inlineMode ? root.height - height : 0)
 
         sourceComponent: Item {
             id: arrowContainer
@@ -340,7 +424,14 @@ Item {
                 anchors.centerIn: parent
                 text: "expand_less"
                 fontStyle: Tokens.font.icon.large
-                rotation: Config.bar.position === "top" ? 180 : Config.bar.position === "left" ? 90 : Config.bar.position === "right" ? 270 : 0
+                rotation: {
+                    if (root.inlineMode) {
+                        if (root.isHorizontal)
+                            return root.expanded ? 90 : 270;
+                        return root.expanded ? 180 : 0;
+                    }
+                    return Config.bar.position === "top" ? 180 : Config.bar.position === "left" ? 90 : Config.bar.position === "right" ? 270 : 0;
+                }
 
                 Behavior on rotation {
                     Anim {}
@@ -353,14 +444,17 @@ Item {
         id: surface
 
         readonly property bool filled: root.hasBackground && widgetItems.count > 0
+        readonly property real availableWidth: Math.max(0, root.width - root.arrowSize - root.arrowGap)
 
-        x: root.isHorizontal ? root.arrowSize + root.arrowGap : 0
-        y: root.isHorizontal ? 0 : root.arrowSize + root.arrowGap
-        width: root.isHorizontal ? root.width - x : root.width
-        height: root.isHorizontal ? root.height : root.height - y
+        x: root.isHorizontal ? (root.inlineMode ? Math.max(0, availableWidth - width) : root.arrowSize + root.arrowGap) : 0
+        y: root.isHorizontal ? 0 : (root.inlineMode ? 0 : root.arrowSize + root.arrowGap)
+        width: root.isHorizontal ? (root.inlineMode ? Math.round(availableWidth * layout.reveal) : availableWidth) : root.width
+        height: root.isHorizontal ? root.height : Math.max(0, root.height - root.arrowSize - root.arrowGap)
         clip: true
 
-        color: Qt.alpha(Colours.tPalette.m3surfaceContainer, surface.filled ? Colours.tPalette.m3surfaceContainer.a : 0)
+        color: Qt.alpha(Colours.tPalette.m3surfaceContainer, (surface.filled || (root.dropTargetActive && widgetItems.count === 0)) ? Colours.tPalette.m3surfaceContainer.a : 0)
+        border.width: root.dropTargetActive && widgetItems.count === 0 ? 1 : 0
+        border.color: Colours.palette.m3primary
         radius: Tokens.rounding.full
 
         // icon-level
@@ -380,31 +474,41 @@ Item {
             }
         }
 
-        Grid {
+        GridLayout {
             id: layout
 
-            anchors.centerIn: parent
+            property real reveal: root.inlineMode && !root.expanded ? 0 : 1
 
-            columns: isHorizontal ? -1 : 1
-            rows: isHorizontal ? 1 : -1
-            flow: isHorizontal ? Grid.LeftToRight : Grid.TopToBottom
+            anchors.verticalCenter: root.isHorizontal ? parent.verticalCenter : undefined
+            anchors.horizontalCenter: root.isHorizontal ? undefined : parent.horizontalCenter
+            x: root.isHorizontal ? (root.inlineMode ? root.padding : Math.round((parent.width - width) / 2)) : 0
 
-            spacing: Tokens.spacing.small
+            columns: root.isHorizontal ? -1 : 1
+            rows: root.isHorizontal ? 1 : -1
+            flow: root.isHorizontal ? GridLayout.LeftToRight : GridLayout.TopToBottom
+            columnSpacing: Tokens.spacing.small
+            rowSpacing: Tokens.spacing.small
 
-            // A row is rebuilt from the bar's entry list whenever that list is written,
-            // and every icon in it is added again. A scale-in on each of them makes one
-            // icon moving look like the whole tray emptying and refilling, so adding is
-            // silent and only what actually moves animates.
-            move: Transition {
-                Anim {
-                    properties: "x,y"
+            NumberAnimation {
+                id: layoutSlide
+
+                target: layout
+                property: "reveal"
+                to: 1
+                duration: Tokens.anim.durations.normal
+                easing: Tokens.anim.standard
+
+                onFinished: {
+                    if (root.inlineClosing) {
+                        root.inlineClosing = false;
+                    }
                 }
             }
 
             Repeater {
                 id: widgetItems
 
-                model: root.widgetEntries
+                model: root.effectiveEntries
                 delegate: root.widgetDelegate
             }
         }

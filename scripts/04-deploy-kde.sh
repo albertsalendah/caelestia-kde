@@ -51,22 +51,37 @@ for helper in wl-paste cliphist; do
 done
 
 wl-paste --type text --watch cliphist store &
-text_watcher=$!
+text_pid=$!
 wl-paste --type image --watch cliphist store &
-image_watcher=$!
+image_pid=$!
 
-# The persister only keeps a copied clip alive after the app that copied it closes; the history
-# does not need it. A build that cannot talk to the compositor must not take the watchers down
-# with it: wl-clip-persist 0.4 speaks wlr-data-control only, which KWin dropped in Plasma 6.5, and
-# the service then restarted every few seconds and stored nothing.
-(
+persist_pid=""
+if command -v wl-clip-persist >/dev/null 2>&1; then
     wl-clip-persist --clipboard regular \
-        --all-mime-type-regex "(?i)^(?!(?:${private_mime_types})).+"
-    status=$?
-    echo "wl-clip-persist stopped (exit $status): a clip is lost when the app that copied it closes" >&2
-) &
+        --all-mime-type-regex "(?i)^(?!(?:${private_mime_types})).+" &
+    persist_pid=$!
+else
+    echo "warning: missing: wl-clip-persist (continuing without clipboard persistence)" >&2
+fi
 
-wait -n "$text_watcher" "$image_watcher"
+trap 'kill "$text_pid" "$image_pid" ${persist_pid:+"$persist_pid"} 2>/dev/null || true; exit 0' INT TERM
+
+exited_pid=""
+while true; do
+    wait -n -p exited_pid "$text_pid" "$image_pid" ${persist_pid:+"$persist_pid"}
+    status=$?
+    if [[ -n "$persist_pid" && "$exited_pid" == "$persist_pid" ]]; then
+        if (( status != 0 )); then
+            echo "warning: wl-clip-persist exited with status $status; continuing without clipboard persistence" >&2
+        fi
+        persist_pid=""
+        continue
+    fi
+    break
+done
+
+kill "$text_pid" "$image_pid" ${persist_pid:+"$persist_pid"} 2>/dev/null || true
+exit "$status"
 RUNNER
     chmod +x "$HOME/.local/bin/caelestia-cliphist"
 

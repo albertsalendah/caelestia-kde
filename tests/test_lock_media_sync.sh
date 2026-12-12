@@ -8,6 +8,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PLAYERS="$REPO_ROOT/shell/services/Players.qml"
 LOCK_UI="$REPO_ROOT/src/kde/shells/caelestia.desktop/contents/lockscreen/LockScreenUi.qml"
+MEDIA_CARD="$REPO_ROOT/src/kde/shells/caelestia.desktop/contents/lockscreen/components/MediaCard.qml"
 
 test_shell_exposes_media_status_over_ipc() {
     local content
@@ -37,6 +38,17 @@ test_lockscreen_media_action_uses_local_source() {
         "media actions must be verified against mediaActionSource.actions"
     assert_not_contains "$content" 'root.actions.includes' \
         "media actions must not reference non-existent root.actions"
+}
+
+test_lockscreen_media_art_avoids_blocked_remote_requests() {
+    local players card
+    players="$(cat "$PLAYERS")"
+    card="$(cat "$MEDIA_CARD")"
+
+    assert_contains "$players" 'artUrl: root.ensureLocalArt(root.getArtUrl(active))' \
+        "mpris status must resolve remote artwork to a local cached file"
+    assert_contains "$card" '/^https?:\/\//i.test(url)' \
+        "MediaCard must never pass http(s) URLs to kscreenlocker_greet Image"
 }
 
 run_tests

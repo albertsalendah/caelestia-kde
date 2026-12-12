@@ -51,7 +51,7 @@ Item {
     property int activePane: 0
     property bool navigatingFromSearch: false
     readonly property bool hasActiveInputField: root.isInputField(Window.window ? Window.window.activeFocusItem : null)
-    readonly property var targetScreen: nState.screen ?? Window.window?.screen ?? Quickshell.screens[0]
+    readonly property var targetScreen: nState.screen ?? Window.window?.screen ?? Screens.screens[0] ?? Quickshell.screens[0]
 
     signal close
 

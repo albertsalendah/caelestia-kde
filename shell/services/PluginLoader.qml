@@ -10,6 +10,7 @@ Item {
     id: pluginLoader
 
     property var pluginInstances: ({})
+    readonly property bool safeMode: Quickshell.env("CAELESTIA_SAFE_MODE") === "1"
     property int loadedCount: 0
     property int enabledCount: 0
 
@@ -105,6 +106,7 @@ Item {
     }
 
     function syncBarWidgets(meta, enabled): void {
+        enabled = enabled && !safeMode;
         const key = meta.id || meta.name;
         if (!key)
             return;
@@ -115,6 +117,7 @@ Item {
     }
 
     function syncBackgroundWidgets(meta, enabled): void {
+        enabled = enabled && !safeMode;
         const key = meta.id || meta.name;
         if (!key)
             return;
@@ -125,6 +128,7 @@ Item {
     }
 
     function loadPlugin(meta) {
+        if (safeMode) return;
         let id = meta.id || meta.name;
         if (pluginInstances[id]) return;
         // Other types (a kwineffect that ships a settings front-end) opt in
@@ -301,6 +305,8 @@ Item {
     }
 
     function loadPlugins(): void {
+        if (safeMode)
+            console.warn("Caelestia safe mode: plugins are not loaded; installed plugins can still be disabled in settings.");
         loadRequested = true;
         discovered = [];
         finalized = false;

@@ -236,8 +236,9 @@ Item {
             id: page
 
             required property int index
-            readonly property int wsId: (Kwin.workspaces && index < Kwin.workspaces.length) ? Kwin.workspaces[index].index : index + 1
-            readonly property string wsName: (Kwin.workspaces && index < Kwin.workspaces.length) ? Kwin.workspaces[index].name : wsId.toString()
+            // A workspace can be missing from the list for a moment while KWin adds or removes one.
+            readonly property int wsId: Kwin.workspaces?.[index]?.index ?? index + 1
+            readonly property string wsName: Kwin.workspaces?.[index]?.name ?? wsId.toString()
             property var wsWindows: []
             readonly property var _winTrigger: Kwin.windowList
             // Read here so a filter change re-runs the page, the way window changes do.
@@ -606,6 +607,8 @@ Item {
 
                                         onClicked: {
                                             thumb.grabToImage(function(result) {
+                                                if (!result)
+                                                    return;
                                                 activeWin.infoScreenshot = result.url;
                                                 root.requestWindowInfo(modelData);
                                             });

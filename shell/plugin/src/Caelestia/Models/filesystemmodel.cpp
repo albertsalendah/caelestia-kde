@@ -279,15 +279,19 @@ void FileSystemModel::updateEntries() {
     updateEntriesForDir(m_path);
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): directory walk and filtering in one pass
 void FileSystemModel::updateEntriesForDir(const QString& dir) {
     const auto recursive = m_recursive;
     const auto showHidden = m_showHidden;
     const auto filter = m_filter;
     const auto nameFilters = m_nameFilters;
 
+    const bool isRoot = dir == m_path;
+    const QString prefix = dir.endsWith(u'/') ? dir : dir + u'/';
     QSet<QString> oldPaths;
     for (const auto& entry : std::as_const(m_entries)) {
-        oldPaths << entry->path();
+        if (isRoot || entry->path().startsWith(prefix))
+            oldPaths << entry->path();
     }
 
     auto future = QtConcurrent::run([=](QPromise<QPair<QSet<QString>, QSet<QString>>>& promise) {
@@ -424,10 +428,14 @@ void FileSystemModel::applyChanges(const QSet<QString>& removedPaths, const QSet
         endRemoveRows();
     }
 
+    QSet<QString> existing;
+    for (const auto& entry : std::as_const(m_entries))
+        existing << entry->path();
     QList<FileSystemEntry*> newEntries;
     newEntries.reserve(static_cast<qsizetype>(addedPaths.size()));
     for (const auto& path : addedPaths) {
-        newEntries << new FileSystemEntry(path, m_dir.relativeFilePath(path), this);
+        if (!existing.contains(path))
+            newEntries << new FileSystemEntry(path, m_dir.relativeFilePath(path), this);
     }
     std::sort(newEntries.begin(), newEntries.end(), [this](const FileSystemEntry* a, const FileSystemEntry* b) {
         return compareEntries(a, b);

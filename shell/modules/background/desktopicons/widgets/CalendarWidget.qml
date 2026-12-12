@@ -86,7 +86,7 @@ DesktopWidget {
 
             StyledText {
                 Layout.fillWidth: true
-                text: root.selectedDate.toLocaleDateString(Qt.locale(), "ddd d MMM")
+                text: root.selectedDate.toLocaleDateString(Time.locale, "ddd d MMM")
                 color: Colours.palette.m3primary
                 font: Tokens.font.title.small
                 elide: Text.ElideRight

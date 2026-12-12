@@ -57,7 +57,7 @@ ColumnLayout {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Tokens.spacing.large * root.scaleOffset
+                spacing: Tokens.spacing.medium * root.scaleOffset
 
                 Item {
                     Layout.preferredWidth: 60 * root.scaleOffset
@@ -209,17 +209,27 @@ ColumnLayout {
                     }
 
                     StyledText {
+                        // A long remaining time is wider than the fixed popout width, so let the
+                        // label wrap instead of pushing the card past the popout's right edge.
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.preferredWidth: 0
+                        wrapMode: Text.WordWrap
+
                         text: {
                             if (!UPower.displayDevice.isLaptopBattery)
                                 return qsTr("No battery detected");
 
-                            if (UPower.onBattery)
-                                return qsTr("~ %1").arg(Units.formatDurationShort(UPower.displayDevice.timeToEmpty, "Calculating..."));
+                            if (UPower.onBattery) {
+                                const remaining = Units.formatDurationShort(UPower.displayDevice.timeToEmpty);
+                                return remaining === "" ? qsTr("Calculating remaining battery life...") : qsTr("Time remaining:\n%1").arg(remaining);
+                            }
 
                             if (UPower.displayDevice.state === UPowerDeviceState.FullyCharged || UPower.displayDevice.percentage >= 1.0)
                                 return qsTr("Fully charged!");
 
-                            return qsTr("~ %1").arg(Units.formatDurationShort(UPower.displayDevice.timeToFull, "Calculating..."));
+                            const untilFull = Units.formatDurationShort(UPower.displayDevice.timeToFull);
+                            return untilFull === "" ? qsTr("Calculating time until charged...") : qsTr("Time until charged:\n%1").arg(untilFull);
                         }
                         color: Colours.palette.m3onSurfaceVariant
                         font.pointSize: Tokens.font.body.medium.pointSize * root.fontScale

@@ -37,6 +37,8 @@ run_tweak() {
         export CAELESTIA_INSTALL_KIND="${KIND:-source}"
         if [[ -n "${DISTRO:-}" ]]; then export BASE_DISTRO="$DISTRO"; else unset BASE_DISTRO; fi
         source "$LIB"
+        export CAELESTIA_FRESH_INSTALL=1
+        eval "$(extract_function "$TWEAKS" fresh_install_only)"
         eval "$(extract_function "$TWEAKS" first_install)"
         eval "$(extract_function "$TWEAKS" "$name")"
         "$name"

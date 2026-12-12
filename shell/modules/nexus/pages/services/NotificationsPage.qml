@@ -30,7 +30,7 @@ PageBase {
         NavRow {
             last: true
             icon: "campaign"
-            label: qsTr("Toasts")
+            label: qsTr("System toasts")
             status: qsTr("Fullscreen behavior, appearance, and sound")
             onClicked: root.nState.openSubPage("toastPreferences")
         }
@@ -42,7 +42,7 @@ PageBase {
         NavRow {
             first: true
             icon: "tune"
-            label: qsTr("Toast Events")
+            label: qsTr("System toast events")
             status: qsTr("Choose which system changes show a toast")
             onClicked: root.nState.openSubPage("toastEvents")
         }

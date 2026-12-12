@@ -90,6 +90,19 @@ function nearestFree(occ, col, row, cols, rows, span) {
     return best ?? firstFree(occ, cols, rows, s);
 }
 
+// Items that may take part in a drop on `owned`'s grid: the keys being
+// dragged and the ones the target screen owns. Positions are stored for every
+// screen together, so the items left behind on the source screen would
+// otherwise block the landing spot or be displaced by it.
+function screenBase(positions, moving, owned) {
+    const base = {};
+    for (const key of Object.keys(positions)) {
+        if (moving.indexOf(key) !== -1 || (owned && owned[key]))
+            base[key] = positions[key];
+    }
+    return base;
+}
+
 function copyPositions(positions) {
     const out = {};
     for (const key of Object.keys(positions))

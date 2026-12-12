@@ -12,6 +12,9 @@ Slider {
     required property string icon
     property real oldValue
     property bool initialized
+    // The OSD sliders follow the animation mode the user picked; every other use keeps
+    // the long transition this component has always had.
+    property string animationMode: "default"
 
     orientation: Qt.Vertical
 
@@ -122,8 +125,10 @@ Slider {
     }
 
     Behavior on value {
+        enabled: !root.pressed && animationMode !== "instant"
+
         Anim {
-            type: Anim.StandardLarge
+            type: animationMode === "fast" ? Anim.Standard : Anim.StandardLarge
         }
     }
 }

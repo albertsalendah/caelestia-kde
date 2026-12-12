@@ -160,7 +160,7 @@ ColumnLayout {
             anchors.fill: parent
 
             spacing: 3 * root.scaleOffset
-            locale: Qt.locale()
+            locale: Time.locale
 
             delegate: Item {
                 id: dayItem

@@ -22,8 +22,6 @@ KDE_LOGOUT='qdbus6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logout 2>/dev/nul
 LOGOUT="$GUARD$KDE_LOGOUT"
 
 SITES=(
-    "shell/modules/launcher/Content.qml"
-    "shell/modules/session/Content.qml"
     "src/kde/shells/caelestia.desktop/contents/lockscreen/components/Session.qml"
     "installer/tui/main.cpp"
     "uninstall.sh"
@@ -34,6 +32,20 @@ test_every_logout_in_the_session_has_the_fallback() {
     for site in "${SITES[@]}"; do
         assert_file_contains "$REPO_ROOT/$site" "$LOGOUT" "$site should fall back when org.kde.Shutdown is not there"
     done
+}
+
+# Since upstream v2.8.0 the session menu and the launcher run the configured command, whose default
+# is the word "logout", through SessionManager.exec: the guard lives in the C++ logout, which
+# test_session_manager_logout.sh runs for real.
+test_the_menus_log_out_through_the_guarded_session_manager() {
+    local site
+    for site in shell/modules/launcher/Content.qml shell/modules/session/Content.qml; do
+        assert_file_contains "$REPO_ROOT/$site" 'SessionManager.exec(command)' "$site runs its command through the session manager"
+    done
+    assert_file_contains "$REPO_ROOT/shell/plugin/src/Caelestia/Config/sessionconfig.hpp" 'CONFIG_PROPERTY(QStringList, logout, { u"logout"_s })' \
+        "the default logout command is the one the session manager guards"
+    assert_file_contains "$REPO_ROOT/shell/plugin/src/Caelestia/Services/sessionmanager.cpp" 'if (stopCaelestiaSession())' \
+        "and the session manager checks the Caelestia session first"
 }
 
 test_no_logout_is_left_without_it() {

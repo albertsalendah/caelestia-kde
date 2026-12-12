@@ -204,7 +204,7 @@ test_commit_drop_handles_safe_place_and_immovable() {
         "commit must snap drop target away from locked widgets"
     assert_contains "$commit_body" 'landed = Engine.planInsert(current, keys, safePlace, rows, spans, iconObstacles);' \
         "commit under autoArrange for icons must pass iconObstacles to planInsert"
-    assert_contains "$commit_body" 'landed = Engine.planMove(contextPositionsTopLevel(), keys, dragAnchor || keys[0], safePlace, cols, rows, spans, immovable);' \
+    assert_contains "$commit_body" 'landed = Engine.planMove(current, keys, dragAnchor || keys[0], safePlace, cols, rows, spans, immovable);' \
         "commit for manual moves must pass immovable to planMove"
 }
 

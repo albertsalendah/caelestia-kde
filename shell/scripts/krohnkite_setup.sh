@@ -10,9 +10,12 @@ REPO_API="https://codeberg.org/api/v1/repos/anametologin/Krohnkite/releases?limi
 # bytes of the asset at the release named here are therefore pinned as well. This is the
 # SHA-256 of
 #   curl -fsSL https://codeberg.org/anametologin/Krohnkite/releases/download/0.9.11.0/krohnkite-0.9.11.0_e345c9a.kwinscript | sha256sum
-# To bump it, take the hash of the asset on the new release the same way and update both
-# values together; an asset for a different release is installed with a warning instead.
+# To bump it, take the hash of the asset on the new release the same way and update the
+# version, the asset name and the hash together; an asset for a different release is
+# installed with a warning instead.
 KROHNKITE_PINNED_VERSION="0.9.11.0"
+KROHNKITE_PINNED_ASSET="krohnkite-${KROHNKITE_PINNED_VERSION}_e345c9a.kwinscript"
+KROHNKITE_PINNED_URL="https://codeberg.org/anametologin/Krohnkite/releases/download/${KROHNKITE_PINNED_VERSION}/${KROHNKITE_PINNED_ASSET}"
 KROHNKITE_SHA256="1a8d99bf55dbf30d3af704ba7951a895aeee1d16e7da5a7bfe1d2db8215f6fa7"
 
 notify() {
@@ -106,6 +109,13 @@ def is_newer(latest, installed):
 
 inst = get_installed()
 lat, dl = get_latest()
+
+# Only the pinned release can be verified, so that is the one an install or an update will
+# take: reporting the newest release here would offer an update that downloads another
+# version. Asking for unverified downloads still reports the newest.
+if lat and lat != "'"$KROHNKITE_PINNED_VERSION"'" and os.environ.get("CAELESTIA_ALLOW_UNVERIFIED_DOWNLOAD") != "1":
+    lat, dl = "'"$KROHNKITE_PINNED_VERSION"'", "'"$KROHNKITE_PINNED_URL"'"
+
 upd = is_newer(lat, inst)
 
 print(json.dumps({
@@ -197,6 +207,22 @@ release_tag_of_url() {
     esac
 }
 
+# The release an install or an update should download. A release newer than the pinned one
+# has no published checksum, so its bytes cannot be tied to the page they came from and the
+# pinned release is downloaded instead: a new upstream release must not make every install
+# fail until someone bumps the pin. Asking for unverified downloads still gets the newest.
+install_release_url() {
+    local url tag
+    url="$(fetch_download_url || true)"
+    [[ -n "$url" ]] || return 0
+    tag="$(release_tag_of_url "$url" 2>/dev/null || true)"
+    if [[ -n "$tag" && "$tag" != "$KROHNKITE_PINNED_VERSION" && "${CAELESTIA_ALLOW_UNVERIFIED_DOWNLOAD:-}" != "1" ]]; then
+        printf '%s\n' "$KROHNKITE_PINNED_URL"
+        return 0
+    fi
+    printf '%s\n' "$url"
+}
+
 # Downloads the asset into "$2", refusing it when a published checksum disagrees and when the
 # bytes of the pinned release are not the ones that were pinned. A release with no checksum
 # and no pin cannot be tied to the page it came from, so installing it is said out loud
@@ -244,11 +270,15 @@ do_install() {
     fi
 
     local dl_url
-    dl_url="$(fetch_download_url)"
+    dl_url="$(install_release_url)"
     if [[ -z "$dl_url" ]]; then
         echo "Error: Could not determine Krohnkite download URL." >&2
         notify "Installation Failed" "Could not fetch Krohnkite release information."
         return 1
+    fi
+
+    if [[ "$dl_url" == "$KROHNKITE_PINNED_URL" ]]; then
+        echo "Installing the pinned release ${KROHNKITE_PINNED_VERSION}: no newer release publishes a checksum."
     fi
 
     notify "Installing Krohnkite..." "Please stay connected to the internet..."
@@ -289,10 +319,8 @@ do_update() {
         return 1
     fi
 
-    local dl_url
-    dl_url="$(fetch_download_url)"
-    local latest_ver
-    latest_ver="$(fetch_latest_version)"
+    local dl_url target_ver
+    dl_url="$(install_release_url)"
 
     if [[ -z "$dl_url" ]]; then
         echo "Error: Could not determine Krohnkite download URL." >&2
@@ -300,7 +328,14 @@ do_update() {
         return 1
     fi
 
-    notify "Updating Krohnkite..." "Downloading version ${latest_ver:-latest}..."
+    target_ver="$(release_tag_of_url "$dl_url" 2>/dev/null || true)"
+    if [[ -z "$target_ver" ]]; then
+        target_ver="$KROHNKITE_PINNED_VERSION"
+    elif [[ "$dl_url" == "$KROHNKITE_PINNED_URL" ]]; then
+        echo "Installing the pinned release ${KROHNKITE_PINNED_VERSION}: no newer release publishes a checksum."
+    fi
+
+    notify "Updating Krohnkite..." "Downloading version ${target_ver}..."
 
     local tmpdir
     tmpdir="$(mktemp -d)"
@@ -321,7 +356,7 @@ do_update() {
 
         kwriteconfig6 --file kwinrc --group "Plugins" --key "krohnkiteEnabled" "true" 2>/dev/null || true
         qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
-        notify "Krohnkite Updated" "Updated to version ${latest_ver}."
+        notify "Krohnkite Updated" "Updated to version ${target_ver}."
         rm -rf "$tmpdir"
         trap - EXIT INT TERM
         return 0

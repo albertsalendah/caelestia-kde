@@ -8,6 +8,7 @@ import qs.components
 import qs.components.effects
 import qs.services
 import qs.utils
+import qs.modules.bar
 
 Item {
     id: root
@@ -349,8 +350,8 @@ Item {
             asynchronous: true
 
             Layout.alignment: isHorizontal ? (Qt.AlignVCenter | Qt.AlignLeft) : (Qt.AlignHCenter | Qt.AlignTop)
-            Layout.preferredWidth: isHorizontal ? Math.round(Tokens.sizes.bar.innerWidth * Math.max(0.6, !isNaN(Config.bar.scale) ? Config.bar.scale : 1.0)) : -1
-            Layout.preferredHeight: isHorizontal ? -1 : Math.round(Tokens.sizes.bar.innerWidth * Math.max(0.6, !isNaN(Config.bar.scale) ? Config.bar.scale : 1.0))
+            Layout.preferredWidth: isHorizontal ? BarWidgets.barThickness : -1
+            Layout.preferredHeight: isHorizontal ? -1 : BarWidgets.barThickness
 
             sourceComponent: ws.icon.length === 1 ? letterComp : iconComp
 

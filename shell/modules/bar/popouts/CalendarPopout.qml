@@ -26,7 +26,7 @@ StyledRect {
     /// what makes the grid and the list one control instead of two.
     property date selectedDate: new Date()
     readonly property var selectedEvents: CalendarEvents.eventsOn(root.selectedDate)
-    readonly property string selectedLabel: root.isToday(root.selectedDate) ? qsTr("Today") : Qt.locale().toString(root.selectedDate, "ddd d MMM")
+    readonly property string selectedLabel: root.isToday(root.selectedDate) ? qsTr("Today") : Time.locale.toString(root.selectedDate, "ddd d MMM")
 
     function isToday(date: date): bool {
         const now = new Date();

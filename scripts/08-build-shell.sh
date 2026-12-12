@@ -86,13 +86,14 @@ fi
 # left Qt at 6.11, the stamp still matched, the tree was kept, and the build stopped on sources
 # that include a header the new protobuf no longer has until the tree was deleted by hand.
 caelestia_toolchain_stamp() {
-    local cmake_ver qt_ver proto_ver cava
+    local cmake_ver qt_ver cava protobuf openssl
     cmake_ver="$(cmake --version | head -n1 | grep -oE '[0-9]+\.[0-9]+' | head -n1)"
     qt_ver="$(pkg-config --modversion Qt6Core 2>/dev/null | grep -oE '^[0-9]+\.[0-9]+' || true)"
-    proto_ver="$(pkg-config --modversion protobuf 2>/dev/null | grep -oE '^[0-9]+\.[0-9]+' || true)"
     cava="$(cava_state)"
-    printf 'bundle:%s cmake:%s qt6core:%s protobuf:%s gen:%s cava:%s\n' \
-        "$BUNDLE_DIR" "$cmake_ver" "$qt_ver" "$proto_ver" "$CMAKE_GENERATOR" "$cava"
+    protobuf="$(pkg-config --modversion protobuf 2>/dev/null || true)"
+    openssl="$(pkg-config --modversion openssl 2>/dev/null || true)"
+    printf 'bundle:%s cmake:%s qt6core:%s gen:%s cava:%s protobuf:%s openssl:%s\n' \
+        "$BUNDLE_DIR" "$cmake_ver" "$qt_ver" "$CMAKE_GENERATOR" "$cava" "$protobuf" "$openssl"
 }
 
 caelestia_normalise_stamp() {
@@ -421,8 +422,27 @@ checkout_may_use_prebuilt() {
     [[ "$head" == "$(git -C "$BUNDLE_DIR" rev-parse --verify --quiet refs/remotes/origin/main 2>/dev/null || true)" ]]
 }
 
+# A prebuilt archive carries plugins compiled against one distribution's shared
+# libraries. Qt's feature version names the archive, but the plugins also link
+# protobuf and OpenSSL directly, and libcava drags in sndio, whose sonames move
+# on schedules of their own. Resolve them against this system before the archive
+# replaces an install: filling ~/.local with a plugin that cannot load turns a
+# stale shell into one that does not start at all.
+prebuilt_modules_resolve() {
+    local root="$1" module unresolved result missing=0
+    command -v ldd >/dev/null 2>&1 || return 0
+    while IFS= read -r -d '' module; do
+        result="$(ldd "$module" 2>/dev/null || true)"
+        unresolved="$(printf '%s\n' "$result" | grep -E '=>[[:space:]]+not found' || true)"
+        [[ -n "$unresolved" ]] || continue
+        missing=1
+        printf '  %s\n%s\n' "${module#"$root"/}" "$unresolved" >&2
+    done < <(find "$root" -type f -name 'libcaelestia-*.so*' -print0 2>/dev/null)
+    (( missing == 0 ))
+}
+
 try_download_prebuilt_shell() {
-    local arch qt_abi tag tmp_archive url checksum_status asset candidate listing
+    local arch qt_abi tag tmp_archive url checksum_status asset candidate listing staging
     arch="$(uname -m)"
     [[ "$arch" == "x86_64" ]] || return 1
     [[ -f /etc/arch-release ]] || return 1
@@ -480,6 +500,29 @@ try_download_prebuilt_shell() {
         rm -f "$listing" "$tmp_archive"
         return 1
     fi
+
+    # The archive's Qt feature version says nothing about the libraries its plugins
+    # link beyond Qt. Unpack the tree on its own first, so a plugin that asks for a
+    # soname this system no longer has is found here instead of after it has
+    # replaced the working install.
+    staging="$(mktemp -d)" || {
+        rm -f "$listing" "$tmp_archive"
+        return 1
+    }
+    if ! tar -C "$staging" -xzf "$tmp_archive" lib; then
+        warn "Failed to unpack the prebuilt shell archive for a dependency check."
+        rm -rf "$staging"
+        rm -f "$listing" "$tmp_archive"
+        return 1
+    fi
+    if ! prebuilt_modules_resolve "$staging/lib"; then
+        warn "Prebuilt shell artifacts need shared libraries this system does not provide - falling back to a local build."
+        rm -rf "$staging"
+        rm -f "$listing" "$tmp_archive"
+        return 1
+    fi
+    rm -rf "$staging"
+
     if ! tar -C "$HOME/.local" -xzf "$tmp_archive" lib bin \
         || ! tar -C "$HOME/.config" -xzf "$tmp_archive" quickshell; then
         warn "Failed to extract the prebuilt shell archive"

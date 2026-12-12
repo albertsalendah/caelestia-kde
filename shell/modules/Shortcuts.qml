@@ -250,12 +250,7 @@ Scope {
         // qmllint enable unresolved-type
         name: "clipboard"
         description: qsTr("Open clipboard history")
-        onPressed: {
-            // The bar's clipboard popout; the launcher's clipboard list when no bar has a place for it.
-            if (Visibilities.openClipboardPopout())
-                return;
-            Visibilities.toggleLauncher("clipboard");
-        }
+        onPressed: Visibilities.toggleClipboard()
     }
 
     Connections {

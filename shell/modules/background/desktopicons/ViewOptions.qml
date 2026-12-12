@@ -8,12 +8,13 @@ import qs.components.controls
 import qs.components.effects
 import qs.services
 
-// "Arrange Icons" panel opened from the desktop menu: one-off sorting, the
-// auto-arrange switch and the icon size.
+// "Icons" panel opened from the desktop menu: one-off sorting, the
+// auto-arrange, preview, and visibility switches, and the icon size.
 Item {
     id: root
 
     property var controller: null
+    property string screenName: ""
     property bool open: false
     property point at
 
@@ -143,6 +144,38 @@ Item {
                     StyledSwitch {
                         checked: DesktopLayout.roundIcons
                         onToggled: DesktopLayout.setRoundIcons(checked)
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Tokens.spacing.medium
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: qsTr("Show previews")
+                        font: Tokens.font.body.medium
+                    }
+
+                    StyledSwitch {
+                        checked: DesktopLayout.showPreviews
+                        onToggled: DesktopLayout.setShowPreviews(checked)
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Tokens.spacing.medium
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: qsTr("Hide icons")
+                        font: Tokens.font.body.medium
+                    }
+
+                    StyledSwitch {
+                        checked: !ContextMenuStore.iconsShownOn(root.screenName)
+                        onToggled: ContextMenuStore.toggleIcons(root.screenName)
                     }
                 }
 

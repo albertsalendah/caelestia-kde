@@ -350,11 +350,11 @@ StyledRect {
                 icon: "tune"
                 type: IconButton.Text
                 onClicked: {
-                    const pageIdx = PageCompRegistry.categoryIdxForKey("utilities");
+                    const pageIdx = PageCompRegistry.categoryIdxForKey("utilitiesPanel");
                     root.visibilities.utilities = false;
                     execTimer.pendingAction = () => WindowFactory.create(null, {
                         initialPageIdx: pageIdx,
-                        initialSubPage: "quickToggles"
+                        initialSubPage: "utilitiesPanel"
                     });
                     execTimer.restart();
                 }

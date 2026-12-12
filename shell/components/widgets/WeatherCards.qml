@@ -73,7 +73,7 @@ QtObject {
             function hourLabel(entry: var): string {
                 if (entry.hour === 0) {
                     const d = new Date(entry.timestamp.replace("T", " ").replace(/-/g, "/"));
-                    return d.toLocaleDateString(Qt.locale(), "ddd");
+                    return d.toLocaleDateString(Time.locale, "ddd");
                 }
                 return formatHour(entry.hour);
             }

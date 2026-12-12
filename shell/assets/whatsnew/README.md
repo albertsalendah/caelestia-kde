@@ -45,6 +45,8 @@ Append an object to the end of `list` in `Entries.qml`:
   disclosure chevron and expands in place.
 - `mediaTransparent` - set it when the media should not get the backing panel.
   Optional.
+- `url` - a web page opened by a "Release notes" button on the card, normally
+  the release's GitHub page. Optional.
 
 `.github/scripts/test_repo_integrity.py` fails the build when a revision is
 duplicated or out of order, a version or date is missing or goes backwards, an

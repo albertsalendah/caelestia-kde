@@ -504,8 +504,19 @@ PageBase {
             text: qsTr("Advanced")
         }
 
-        NavRow {
+        StepperRow {
             first: true
+            label: qsTr("Wi-Fi rescan")
+            subtext: qsTr("How often available networks are rescanned (seconds)")
+            reset: ({ node: GlobalConfig.nexus, setting: "networkRescanInterval" })
+            value: GlobalConfig.nexus.networkRescanInterval / 1000
+            from: 5
+            to: 120
+            stepSize: 5
+            onMoved: v => GlobalConfig.nexus.networkRescanInterval = Math.round(v * 1000)
+        }
+
+        NavRow {
             last: true
             icon: "lan"
             label: qsTr("Proxy")

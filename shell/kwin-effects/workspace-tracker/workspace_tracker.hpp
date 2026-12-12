@@ -43,9 +43,16 @@ public Q_SLOTS:
     void SendToOutput(const QString& uuid, const QString& output);
 
 private Q_SLOTS:
+#if CAELESTIA_KWIN_HAS_DESKTOP_OUTPUT
     void onDesktopChanging(KWin::VirtualDesktop* desktop, QPointF offset, KWin::EffectWindow* with, KWin::LogicalOutput* output);
-    void onDesktopChangingCancelled();
     void onDesktopChanged(KWin::VirtualDesktop* oldDesktop, KWin::VirtualDesktop* newDesktop, KWin::EffectWindow* with, KWin::LogicalOutput* output);
+#else
+    // KWin 6.6 and older do not report the output of a desktop switch; see the
+    // definitions for how the active screen stands in for it.
+    void onDesktopChanging(KWin::VirtualDesktop* desktop, QPointF offset, KWin::EffectWindow* with);
+    void onDesktopChanged(KWin::VirtualDesktop* oldDesktop, KWin::VirtualDesktop* newDesktop, KWin::EffectWindow* with);
+#endif
+    void onDesktopChangingCancelled();
     void connectSocket();
 
 private:

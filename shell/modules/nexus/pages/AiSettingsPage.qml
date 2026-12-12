@@ -852,6 +852,28 @@ exit $status`]
         }
 
         SectionHeader {
+            text: qsTr("Sidebar integration")
+        }
+
+        ToggleRow {
+            first: true
+            text: qsTr("Show News tab")
+            subtext: qsTr("Show the News tab in the sidebar")
+            reset: ({ node: GlobalConfig.ai, setting: "showNews" })
+            checked: GlobalConfig.ai.showNews
+            onToggled: GlobalConfig.ai.showNews = checked
+        }
+
+        ToggleRow {
+            last: true
+            text: qsTr("Show Caelestia Mode")
+            subtext: qsTr("Show the Caelestia Mode toggle at the bottom of notifications")
+            reset: ({ node: GlobalConfig.ai, setting: "showCaelestiaMode" })
+            checked: GlobalConfig.ai.showCaelestiaMode
+            onToggled: GlobalConfig.ai.showCaelestiaMode = checked
+        }
+
+        SectionHeader {
             text: qsTr("History")
         }
         ToggleRow {

@@ -43,7 +43,7 @@ test_the_stamp_names_the_protobuf_version() {
     local stamp
     stamp="$(stamp_with_protobuf 6.33.5)"
 
-    assert_contains "$stamp" "protobuf:6.33 " "the stamp has to say which protobuf the tree was built with"
+    assert_contains "$stamp" "protobuf:6.33.5 " "the stamp has to say which protobuf the tree was built with"
 }
 
 test_a_protobuf_upgrade_makes_the_kept_tree_stale() {

@@ -20,8 +20,8 @@ QtObject {
             battery: { name: qsTr("Battery"), icon: "battery_full" },
             peripheralBattery: { name: qsTr("Device battery"), icon: "battery_5_bar" },
             nightlight: { name: qsTr("Night light"), icon: "bedtime" },
-            clipboard: { name: qsTr("Clipboard"), icon: "content_paste" },
-            notifications: { name: qsTr("Notifications"), icon: "notifications" }
+            notifications: { name: qsTr("Notifications"), icon: "notifications" },
+            clipboard: { name: qsTr("Clipboard"), icon: "content_paste" }
         })
 
     // The bar's own icons: the widgets that sit beside the status icons rather than

@@ -107,6 +107,8 @@ Item {
     // and recreates the drop cells, so it only happens when the plan changes.
     property string previewPlanKey: ""
     property bool dragImageReady: false
+    // The drag was started by another monitor's DesktopIcons instance.
+    property bool foreignDrag: false
     property string pendingDragKey: ""
     property string dragImageKey: ""
 
@@ -436,7 +438,8 @@ Item {
         if (renamesChanged)
             pendingRenames = Object.assign({}, renames);
 
-        const occ = Engine.occupancy(positions, null, spans);
+        // Other monitors' items live in the same map but not in this grid.
+        const occ = Engine.occupancy(screenPositions(positions), null, spans);
         const newKeys = [];
         for (const key of desired) {
             if (key in positions)
@@ -1408,6 +1411,7 @@ Item {
             mime["text/uri-list"] = urls.join("\r\n") + "\r\n";
         dragSource.Drag.mimeData = mime;
         dragSource.Drag.hotSpot = hotSpot;
+        DesktopDrag.start(keys, fromGroup, anchor, hotSpot, screenData.name);
         if (!dragImageReady || dragImageKey !== anchor)
             dragSource.Drag.imageSource = "";
         dragSource.Drag.active = true;
@@ -1415,6 +1419,9 @@ Item {
 
     function endDrag(): void {
         dragSource.Drag.active = false;
+        // The target's drop can arrive after the source has finished the drag,
+        // so the shared session outlives this handler by one event loop turn.
+        Qt.callLater(() => DesktopDrag.finish());
         dragKeys = [];
         dragGroup = "";
         dragAnchor = "";
@@ -1435,8 +1442,52 @@ Item {
         };
     }
 
+    // A drag can start on another monitor. The session is shared through
+    // DesktopDrag, so the target screen can move the items into its own grid.
+    // The session is checked before the adopted keys: leaving the drop area can
+    // clear them while the release is still on its way.
     function isInternal(drag: var): bool {
-        return drag.source === dragSource && dragKeys.length > 0;
+        if (drag.source === dragSource)
+            return dragKeys.length > 0;
+        return DesktopDrag.active && DesktopDrag.screen !== screenData.name;
+    }
+
+    function adoptForeignDrag(drag: var): void {
+        if (drag.source === dragSource || !DesktopDrag.active || DesktopDrag.screen === screenData.name)
+            return;
+        dragKeys = DesktopDrag.keys;
+        dragGroup = DesktopDrag.group;
+        dragAnchor = DesktopDrag.anchor;
+        dragHotSpot = DesktopDrag.hotSpot;
+        foreignDrag = true;
+    }
+
+    function resetForeignDrag(): void {
+        if (!foreignDrag)
+            return;
+        foreignDrag = false;
+        dragKeys = [];
+        dragGroup = "";
+        dragAnchor = "";
+    }
+
+    function screenPositions(positions: var): var {
+        const out = {};
+        for (const key in positions)
+            if (belongsToThisScreen(positions[key]))
+                out[key] = positions[key];
+        return out;
+    }
+
+    // Only this screen's items and the dragged ones take part in a cross-screen
+    // drop: the items left behind must not block the landing spot or be moved.
+    function dropBase(keys: var): var {
+        if (!foreignDrag)
+            return contextPositionsTopLevel();
+        const owned = {};
+        for (const key in DesktopLayout.positions)
+            owned[key] = belongsToThisScreen(DesktopLayout.positions[key]);
+        return Engine.screenBase(DesktopLayout.positions, keys, owned);
     }
 
     // Works out what dropping at (x, y) in root coordinates would do.
@@ -1508,15 +1559,16 @@ Item {
             previewPositions = null;
             return;
         }
-        const base = contextPositionsTopLevel();
         let moving = dragKeys;
         let anchor = dragAnchor;
         if (dragGroup !== "") {
             // Members coming out of a group start off where the pointer is.
             moving = dragKeys.filter(k => !isGroupKey(k));
             anchor = moving.indexOf(dragAnchor) !== -1 ? dragAnchor : moving[0];
-            moving.forEach((k, i) => base[k] = { col: plan.cell.col, row: plan.cell.row + i });
         }
+        const base = dropBase(moving);
+        if (dragGroup !== "")
+            moving.forEach((k, i) => base[k] = { col: plan.cell.col, row: plan.cell.row + i });
         // Widgets are placed by hand: auto arrangement must not re-pack them into
         // the first free cells next to the icons.
         const widgetMove = moving.some(k => isWidgetKey(k));
@@ -1562,6 +1614,7 @@ Item {
     }
 
     function commitDrop(drop: var): void {
+        adoptForeignDrag(drop);
         const internal = isInternal(drop);
         const plan = dropPlan(drop.x, drop.y, internal);
         clearDropPreview();
@@ -1583,6 +1636,9 @@ Item {
         drop.accept(Qt.MoveAction);
         const keys = dragKeys;
         const fromGroup = dragGroup;
+        // A drop from another monitor is planned against this screen's grid:
+        // only its own items and the dragged ones may move or block.
+        const current = dropBase(keys);
         if (plan.mode === "none")
             return;
         if (plan.mode === "folder") {
@@ -1608,7 +1664,6 @@ Item {
         let safePlace;
         let immovable;
         if (widgetMove && DesktopLayout.autoArrange) {
-            const current = contextPositionsTopLevel();
             const locked = lockedKeys();
             const iconKeys = Object.keys(current).filter(k => !isWidgetKey(k));
             const avoidKeys = locked.filter(k => !keys.includes(k)).concat(iconKeys);
@@ -1623,7 +1678,6 @@ Item {
         }
         let landed;
         if (DesktopLayout.autoArrange && !widgetMove) {
-            const current = contextPositionsTopLevel();
             const iconObstacles = {};
             for (const k of Object.keys(current)) {
                 if (isWidgetKey(k))
@@ -1631,7 +1685,7 @@ Item {
             }
             landed = Engine.planInsert(current, keys, safePlace, rows, spans, iconObstacles);
         } else {
-            landed = Engine.planMove(contextPositionsTopLevel(), keys, dragAnchor || keys[0], safePlace, cols, rows, spans, immovable);
+            landed = Engine.planMove(current, keys, dragAnchor || keys[0], safePlace, cols, rows, spans, immovable);
         }
         for (const k of keys) {
             if (landed[k])
@@ -1801,6 +1855,12 @@ Item {
         }
 
         function onWidgetsChanged(): void {
+            Qt.callLater(root.syncEntries);
+        }
+
+        // An item dropped on another monitor has to appear there and vanish
+        // from the screen it left; a move inside one screen does not.
+        function onScreenAssignmentsChanged(): void {
             Qt.callLater(root.syncEntries);
         }
 
@@ -1985,6 +2045,7 @@ wl-paste --no-newline --type text/uri-list`]
     DropArea {
         anchors.fill: parent
         onEntered: drag => {
+            root.adoptForeignDrag(drag);
             if (!drag.hasUrls && !root.isInternal(drag)) {
                 drag.accepted = false;
                 return;
@@ -1992,9 +2053,18 @@ wl-paste --no-newline --type text/uri-list`]
             drag.accept(root.isInternal(drag) ? Qt.MoveAction : Qt.CopyAction);
             root.updateDropPreview(drag.x, drag.y, root.isInternal(drag));
         }
-        onPositionChanged: drag => root.updateDropPreview(drag.x, drag.y, root.isInternal(drag))
-        onExited: root.clearDropPreview()
-        onDropped: drop => root.commitDrop(drop)
+        onPositionChanged: drag => {
+            root.adoptForeignDrag(drag);
+            root.updateDropPreview(drag.x, drag.y, root.isInternal(drag));
+        }
+        onExited: {
+            root.clearDropPreview();
+            root.resetForeignDrag();
+        }
+        onDropped: drop => {
+            root.commitDrop(drop);
+            root.resetForeignDrag();
+        }
     }
 
     // Frosted glass for the cards of large items: the wallpaper is blurred
@@ -2036,7 +2106,8 @@ wl-paste --no-newline --type text/uri-list`]
         // On the bar's edge it is the bar's thickness, but only for a bar that stays on the screen:
         // the zone comes from the setting, not from whether the bar is showing right now, or
         // every desktop item would shift each time an auto-hiding bar slides in.
-        readonly property int barZone: barEnabled && barConfig.persistent ? (Visibilities.bars.get(root.screenData.name)?.contentWidth ?? (Tokens.sizes.bar.innerWidth + edgeInset)) : edgeInset
+        readonly property var barItem: Visibilities.bars.get(root.screenData.name)
+        readonly property int barZone: barEnabled && barConfig.persistent ? (barItem?.exclusiveZone ?? (Tokens.sizes.bar.innerWidth + edgeInset)) : edgeInset
         readonly property int marginLeft: barPosition === "left" ? barZone : edgeInset
         readonly property int marginRight: barPosition === "right" ? barZone : edgeInset
         readonly property int marginTop: barPosition === "top" ? barZone : edgeInset

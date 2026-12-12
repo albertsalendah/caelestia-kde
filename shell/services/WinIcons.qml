@@ -68,10 +68,26 @@ Singleton {
         root.paths = Object.assign({}, m);
     }
 
+    function isPlaceholderIcon(entry: var): bool {
+        if (!entry || !entry.icon)
+            return false;
+        if (String(entry.id ?? "").toLowerCase().replace(/\.desktop$/, "") === "steam")
+            return false;
+        return String(entry.icon).toLowerCase() === "steam";
+    }
+
     function sourceFor(entry: var, appClass: string, iconName: string, pid: int): string {
+        const wp = root.paths[root.keyFor(appClass, pid ?? 0)];
+
+        if (root.isPlaceholderIcon(entry)) {
+            if (wp)
+                return "file://" + wp;
+            const named = iconName ? Quickshell.iconPath(iconName, true) : "";
+            return named || Quickshell.iconPath(entry.icon, "application-x-executable");
+        }
+
         if (entry && entry.icon)
             return Quickshell.iconPath(entry.icon, "application-x-executable");
-        const wp = root.paths[root.keyFor(appClass, pid ?? 0)];
         if (wp)
             return "file://" + wp;
         return Quickshell.iconPath(iconName || "application-x-executable", "application-x-executable");

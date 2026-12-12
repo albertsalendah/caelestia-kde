@@ -364,6 +364,14 @@ Singleton {
         onPressed: root.clear()
     }
 
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "toggleDnd"
+        description: qsTr("Toggle do not disturb")
+        onPressed: props.dnd = !props.dnd
+    }
+
     IpcHandler {
         /// Live snapshot of the list plus the quiet state, for out-of-process views
         /// (the lock screen) that cannot read the in-process model. Same `toPlainList()`

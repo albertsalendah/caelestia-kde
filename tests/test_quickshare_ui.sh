@@ -48,6 +48,33 @@ test_the_setup_flow_has_one_owner() {
         "with the row itself as the way to ask for it by hand"
 }
 
+# The check only ever runs as root, so it cannot be exercised from a test. It can be parsed,
+# though: a statement that does not parse aborts the loop and silently rejects every helper,
+# which is how `-eq` after a compound command went unnoticed.
+test_the_ownership_check_parses_as_bash() {
+    local helpers="$SHELL_DIR/utils/PrivilegedHelpers.qml" dir script
+
+    dir="$(mktemp -d)"
+    script="$dir/ownershipCheck.sh"
+
+    python3 - "$helpers" "$script" <<'PY'
+import sys
+
+source = open(sys.argv[1], encoding="utf-8").read()
+block = source.split("readonly property string ownershipCheck: [", 1)[1].split("].join", 1)[0]
+lines = []
+for raw in block.splitlines():
+    raw = raw.strip()
+    if raw.startswith("'") and (raw.endswith("'") or raw.endswith("',")):
+        lines.append(raw[1:-2] if raw.endswith("',") else raw[1:-1])
+open(sys.argv[2], "w", encoding="utf-8").write("\n".join(lines) + "\n")
+PY
+
+    [ -s "$script" ] || fail "the ownership check could not be read out of $helpers"
+    bash -n "$script" || fail "the ownership check is not valid bash"
+    rm -rf "$dir"
+}
+
 test_the_elevated_helper_is_only_ever_one_root_owns() {
     local helpers="$SHELL_DIR/utils/PrivilegedHelpers.qml"
 
@@ -58,7 +85,7 @@ test_the_elevated_helper_is_only_ever_one_root_owns() {
         "a symlink is refused rather than read through"
     assert_contains "$(cat "$helpers")" '[[ "$owner" == 0 && "$mode" =~ ^[0-7]+$ ]]' \
         "and only root's copy is ever accepted"
-    assert_contains "$(cat "$helpers")" '(( 8#$mode & 8#022 )) -eq 0' \
+    assert_contains "$(cat "$helpers")" '(( (8#$mode & 8#022) == 0 ))' \
         "which nobody else may be able to write"
 
     local elevated

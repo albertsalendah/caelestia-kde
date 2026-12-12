@@ -15,13 +15,57 @@ import qs.utils
 Item {
     id: root
 
-    property string source: Wallpapers.current
+    // What this output paints on its own. Read in the binding rather than through a helper so
+    // flipping the setting or picking a file always re-evaluates it.
+    readonly property string screenWallpaper: {
+        if (!Config.background.perScreenWallpapers || !root.screen)
+            return "";
+        return Wallpapers.screenPaths[root.screen.name] || "";
+    }
+    // A screen with its own picture shows that one; every other screen follows the shared
+    // wallpaper, so choosing one output does not blank the others.
+    property string source: root.screenWallpaper || Wallpapers.current
     property Item current: one
     property bool completed
     property bool skipTransition: false
     property var screen: null
+    /// Mode changes reload the layers outright instead of cross-fading.
+    property bool instantSwap: false
+    readonly property bool perScreenMode: Config.background.perScreenWallpapers
 
     readonly property bool shown: root.current ? (root.current.shown || root.source === "") : false
+
+    /// Bounding box of every screen: the picture is drawn once over it and each
+    /// screen shows the slice that falls on it.
+    readonly property rect desktopRect: {
+        let left = Infinity;
+        let top = Infinity;
+        let right = -Infinity;
+        let bottom = -Infinity;
+        for (const s of Quickshell.screens) {
+            left = Math.min(left, s.x);
+            top = Math.min(top, s.y);
+            right = Math.max(right, s.x + s.width);
+            bottom = Math.max(bottom, s.y + s.height);
+        }
+        return left < right ? Qt.rect(left, top, right - left, bottom - top) : Qt.rect(0, 0, 0, 0);
+    }
+    /// One picture across the whole desktop. Video is left out because slicing it would have
+    /// to happen in the decoder, and a screen with a picture of its own keeps it in place
+    /// instead: spanning would stretch that picture over every monitor.
+    readonly property bool spanned: Config.background.spanScreens && Quickshell.screens.length > 1 && !root.isVideo(root.source) && root.screenWallpaper === ""
+
+    /// Scaling of the picture on this screen: its own choice when it has one, the shared
+    /// setting otherwise.
+    readonly property int screenFillMode: Wallpapers.fillModeFor(root.screen ? root.screen.name : "")
+    readonly property int fillMode: root.screenFillMode >= 0 ? root.screenFillMode : Config.background.wallpaperFillMode
+
+    /// Switching modes changes what this screen paints, and cross-fading between the two can
+    /// leave the picture from the previous mode on screen. A mode change reloads outright.
+    function reloadLayers(): void {
+        root.instantSwap = true;
+        reloadTimer.restart();
+    }
 
     function isVideo(path: string): bool {
         if (!path)
@@ -33,10 +77,21 @@ Item {
     function releaseHidden(): void {
         if (!current || (current.videoPath !== source && current.imagePath !== source))
             return;
-        for (const img of [one, two])
-            if (img !== current)
+        // The hidden layer keeps its old picture so an interrupted transition can fall back to
+        // it, but once the new one has taken over the stale picture must go: otherwise it stays
+        // loaded and a reload of the visible layer brings it back on screen.
+        for (const img of [one, two]) {
+            if (img === current)
+                continue;
+            if (img.imagePath !== source)
+                img.imagePath = "";
+            if (img.videoPath !== source)
                 img.videoPath = "";
+        }
     }
+
+    onSpannedChanged: root.reloadLayers()
+    onPerScreenModeChanged: root.reloadLayers()
 
     onSourceChanged: {
         if (!source)
@@ -60,10 +115,26 @@ Item {
     }
 
     Timer {
+        id: reloadTimer
+
+        interval: 0
+        onTriggered: {
+            one.imagePath = "";
+            one.videoPath = "";
+            two.imagePath = "";
+            two.videoPath = "";
+            root.current = one;
+            one.screen = root.screen;
+            one.update();
+            Qt.callLater(() => (root.instantSwap = false));
+        }
+    }
+
+    Timer {
         id: slideshowTimer
 
         interval: Math.max(1, Math.round(Config.background.slideshowInterval * 60)) * 60 * 1000
-        running: Config.background.slideshowEnabled && Config.background.wallpaperEnabled && root.screen && root.screen.name === Quickshell.screens[0].name
+        running: Config.background.slideshowEnabled && Config.background.wallpaperEnabled && root.screen && Screens.screens.length > 0 && root.screen.name === Screens.screens[0].name
         repeat: true
         onTriggered: {
             if (Config.background.slideshowRandom) {
@@ -181,7 +252,7 @@ Item {
         readonly property bool isDynamicMonochrome: isDynamicScheme && currentVariantName === "monochrome"
         readonly property bool needsMask: img.z === 1 && maskAnim.running
         readonly property bool tiled: {
-            const m = Config.background.wallpaperFillMode;
+            const m = root.fillMode;
             return m === Image.Tile || m === Image.TileVertically || m === Image.TileHorizontally;
         }
         readonly property bool shouldRecolor: Config.background.wallpaperRecolor
@@ -213,7 +284,7 @@ Item {
         z: root.current === img ? 1 : 0
         onZChanged: {
             if (z === 1) {
-                if (root.skipTransition) {
+                if (root.skipTransition || root.instantSwap) {
                     maskRadius = maxRadius;
                     Qt.callLater(root.releaseHidden);
                 } else {
@@ -279,13 +350,18 @@ Item {
             CachingAnimatedImage {
                 id: wallpaperImage
 
-                anchors.fill: parent
+                // Spanning makes this screen a window onto the picture: the element is
+                // as big as the whole desktop and shifted by where the screen sits in it.
+                x: (root.spanned && img.screen) ? -(img.screen.x - root.desktopRect.x) : 0
+                y: (root.spanned && img.screen) ? -(img.screen.y - root.desktopRect.y) : 0
+                width: root.spanned ? root.desktopRect.width : parent.width
+                height: root.spanned ? root.desktopRect.height : parent.height
                 path: img.imagePath
                 visible: !img.isVideoImage && img.imagePath !== ""
                 asynchronous: true
                 // Caching every GIF frame can consume gigabytes at wallpaper sizes.
                 cache: !/\.gif(?:[?#]|$)/i.test(img.imagePath)
-                fillMode: Config.background.wallpaperFillMode
+                fillMode: root.fillMode
                 source: wallpaperImage.width > 0 && wallpaperImage.height > 0 ? (img.imagePath || "") : ""
                 playing: true
                 sourceSize: {
@@ -299,7 +375,9 @@ Item {
                     return edge > 0 ? Qt.size(edge, 0) : Qt.size(-1, -1);
                 }
                 onStatusChanged: {
-                    if (status === Image.Ready && !img.isVideoImage)
+                    // A reload of a layer that still holds the previous picture must not take
+                    // over: only the layer painting what this screen should show becomes current.
+                    if (status === Image.Ready && !img.isVideoImage && img.imagePath === root.source)
                         root.current = img;
                 }
             }
@@ -316,7 +394,7 @@ Item {
                 sourceComponent: CachingVideo {
                     path: img.videoPath
                     screen: root.screen
-                    fillMode: Config.background.wallpaperFillMode
+                    fillMode: root.fillMode
                     onPlayingChanged: {
                         if (playing && img.isVideoImage)
                             root.current = img;

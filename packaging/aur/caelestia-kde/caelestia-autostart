@@ -28,6 +28,12 @@ if [[ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
 	fi
 fi
 
+# Report missing Caelestia module dependencies without blocking shell startup.
+qml_check="$(dirname -- "$CAELESTIA_SHELL_CONFIG")/scripts/check-qml-libraries.sh"
+if [[ -f "$qml_check" ]]; then
+    bash "$qml_check" || true
+fi
+
 # No --daemonize: the autostart entry runs under a systemd user unit, which
 # supervises the process and connects its output to the journal. Detaching would
 # hand every application the shell launches a stdout that goes nowhere, and

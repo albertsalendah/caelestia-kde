@@ -132,6 +132,15 @@ PageBase {
             }
         }
 
+        InfoRow {
+            Layout.fillWidth: true
+            visible: PluginLoader.safeMode
+            icon: "info"
+            label: qsTr("Plugin safe mode is active")
+            subtext: qsTr("Plugins are not loaded. Disable a problematic plugin, then run caelestia safe-mode off to restore normal operation.")
+            wrapSubtext: true
+        }
+
         RowLayout {
             Layout.fillWidth: true
             spacing: Tokens.spacing.medium

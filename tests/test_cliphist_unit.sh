@@ -6,6 +6,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 KDE_SCRIPT="$REPO_ROOT/scripts/04-deploy-kde.sh"
+SLEEP_BIN="$(command -v sleep)"
 
 SERVICE_SOURCE="$(extract_function "$KDE_SCRIPT" write_cliphist_service)"
 
@@ -44,13 +45,27 @@ start_service() {
 
 stub_helpers() {
     local root="$1"
-    # A real watcher keeps running; one that exits at once would end the runner before the
-    # others have been started, and the log would depend on who won the race.
-    mkfifo "$root/hold"
-    stub_bin "$root/bin" wl-paste "printf 'wl-paste %s\\n' \"\$*\" >> '$root/watchers.log'
-exec 9<>'$root/hold'; read -r -t 1 -u 9; echo done >> '$root/watchers.done'; exit \${WATCHER_EXIT:-0}"
+    stub_bin "$root/bin" wl-paste "printf 'wl-paste %s\n' \"\$*\" >> '$root/watchers.log'
+for _ in {1..40}; do
+    [[ -e '$root/persister.done' ]] && break
+    '$SLEEP_BIN' 0.05
+done
+exit 0"
     stub_bin "$root/bin" cliphist 'exit 0'
-    stub_bin "$root/bin" wl-clip-persist "printf '%s\n' \"\$@\" > '$root/persister-argv.txt'"
+    stub_bin "$root/bin" wl-clip-persist "printf '%s\n' \"\$@\" > '$root/persister-argv.txt'
+: > '$root/persister.done'"
+}
+
+wait_for_condition() {
+    local attempts="$1" check="$2"
+    local i
+    for ((i = 0; i < attempts; i++)); do
+        if eval "$check"; then
+            return 0
+        fi
+        "$SLEEP_BIN" 0.05
+    done
+    return 1
 }
 
 have_python() {
@@ -96,10 +111,7 @@ test_the_unit_runs_the_runner_the_step_installs() {
 
     assert_contains "$unit" 'ExecStart=%h/.local/bin/caelestia-cliphist' "the unit should run the installed runner"
     assert_contains "$unit" 'Restart=always' "which it recovers from"
-    # This fork wants the unit from the graphical session, not default.target: from default.target it
-    # started between logins and over SSH and restarted every 3 s with no display (see
-    # test_cliphist_unit_session.sh).
-    assert_contains "$unit" 'WantedBy=graphical-session.target' "and which is wanted by the graphical session"
+    assert_contains "$unit" 'WantedBy=graphical-session.target' "and which is still wanted by the graphical session target (the fork starts it with the session, not with the user manager)"
     assert_not_contains "$unit" 'wl-paste' "the pipeline should live in the runner, not in the unit"
     assert_file_exists "$runner"
 }
@@ -124,77 +136,106 @@ test_the_runner_starts_both_watchers_and_the_persister() {
 }
 
 test_a_missing_helper_is_reported() {
-    local home root status helper
-    for helper in wl-paste cliphist; do
-        root="$(new_tmpdir)"
-        home="$root/home"
-        mkdir -p "$home"
-        write_service "$home" >/dev/null
-        stub_helpers "$root"
-        rm -f "$root/bin/$helper"
-
-        status="$(start_service "$home" "$root/bin")"
-
-        assert_status 1 "$status" "the unit should fail rather than run without $helper"
-        assert_contains "$(cat "$home/runner.log")" "missing: $helper" \
-            "the journal should name the helper that is missing"
-    done
-}
-
-# The watchers wait a second, as real ones do; the persister's fate is then the only thing
-# that could end the runner early.
-slow_watchers() {
-    :
-}
-
-test_a_persister_that_cannot_start_does_not_take_the_watchers_down() {
     local home root status
     root="$(new_tmpdir)"
     home="$root/home"
     mkdir -p "$home"
     write_service "$home" >/dev/null
     stub_helpers "$root"
-    slow_watchers "$root"
-    stub_bin "$root/bin" wl-clip-persist 'echo "Failed to get clipboard manager" >&2; exit 1'
+    rm -f "$root/bin/wl-paste"
 
     status="$(start_service "$home" "$root/bin")"
 
-    assert_status 0 "$status" "wl-clip-persist failing is not the runner's failure: the history still works"
-    assert_contains "$(cat "$root/watchers.done" 2>/dev/null)" 'done' \
-        "the runner should have waited for a watcher to end, not for the persister"
-    assert_contains "$(cat "$home/runner.log")" 'wl-clip-persist stopped (exit 1)' \
-        "the journal should say the persister stopped, and why it matters"
+    assert_status 1 "$status" "the unit should fail when a required clipboard helper is missing"
+    assert_contains "$(cat "$home/runner.log")" 'missing: wl-paste' \
+        "the journal should name the required helper that is missing"
 }
 
-test_a_missing_persister_is_reported_but_not_fatal() {
-    local home root status
+test_a_missing_persister_warns_without_stopping_watchers() {
+    local home root runner_pid status
     root="$(new_tmpdir)"
     home="$root/home"
     mkdir -p "$home"
     write_service "$home" >/dev/null
     stub_helpers "$root"
-    slow_watchers "$root"
     rm -f "$root/bin/wl-clip-persist"
+    stub_bin "$root/bin" wl-paste "printf 'wl-paste %s\n' \"\$*\" >> '$root/watchers.log'
+exec '$SLEEP_BIN' 30"
 
-    status="$(start_service "$home" "$root/bin")"
+    HOME="$home" PATH="$root/bin" "$(runner_path "$home")" >"$home/runner.log" 2>&1 &
+    runner_pid=$!
 
-    assert_status 0 "$status" "the clipboard history does not need the persister"
-    assert_contains "$(cat "$home/runner.log")" 'wl-clip-persist stopped' "but the journal says it is not running"
+    wait_for_condition 40 "[[ -f '$root/watchers.log' ]] && [[ \$(wc -l < '$root/watchers.log') -ge 2 ]]" || true
+    "$SLEEP_BIN" 0.2
+
+    if ! kill -0 "$runner_pid" 2>/dev/null; then
+        fail "missing wl-clip-persist should not stop the cliphist runner"
+    fi
+
+    kill -TERM "$runner_pid" 2>/dev/null || true
+    wait "$runner_pid"
+    status=$?
+
+    assert_status 0 "$status" "SIGTERM should cleanly stop the running watchers"
+    assert_contains "$(cat "$home/runner.log")" 'warning: missing: wl-clip-persist' \
+        "the journal should warn when wl-clip-persist is absent"
+    assert_eq "--type image --watch cliphist store
+--type text --watch cliphist store" \
+        "$(calls_to "$root/watchers.log" wl-paste | sort)" \
+        "both clipboard watchers should run even without wl-clip-persist"
 }
 
-test_a_watcher_that_dies_ends_the_runner_so_systemd_restarts_it() {
+test_a_failing_persister_does_not_stop_the_watchers() {
+    local home root runner_pid status
+    root="$(new_tmpdir)"
+    home="$root/home"
+    mkdir -p "$home"
+    write_service "$home" >/dev/null
+    stub_helpers "$root"
+    stub_bin "$root/bin" wl-paste "printf 'wl-paste %s\n' \"\$*\" >> '$root/watchers.log'
+exec '$SLEEP_BIN' 30"
+    stub_bin "$root/bin" wl-clip-persist "echo 'Error: zwlr_data_control_manager_v1 not found' >&2
+exit 1"
+
+    HOME="$home" PATH="$root/bin" "$(runner_path "$home")" >"$home/runner.log" 2>&1 &
+    runner_pid=$!
+
+    wait_for_condition 40 "[[ -f '$root/watchers.log' ]] && [[ \$(wc -l < '$root/watchers.log') -ge 2 ]] && grep -q 'exited with status 1' '$home/runner.log'" || true
+    "$SLEEP_BIN" 0.3
+
+    if ! kill -0 "$runner_pid" 2>/dev/null; then
+        fail "wl-clip-persist failing should not kill the cliphist watcher loop"
+    fi
+
+    assert_contains "$(cat "$home/runner.log")" 'wl-clip-persist exited with status 1' \
+        "the runner should log when wl-clip-persist exits"
+    assert_eq "--type image --watch cliphist store
+--type text --watch cliphist store" \
+        "$(calls_to "$root/watchers.log" wl-paste | sort)" \
+        "both clipboard watchers should keep running after wl-clip-persist exits"
+
+    kill -TERM "$runner_pid" 2>/dev/null || true
+    wait "$runner_pid"
+    status=$?
+    assert_status 0 "$status" "SIGTERM should cleanly stop the runner and its watchers"
+}
+
+test_a_dying_watcher_still_exits_the_runner() {
     local home root status
     root="$(new_tmpdir)"
     home="$root/home"
     mkdir -p "$home"
     write_service "$home" >/dev/null
     stub_helpers "$root"
-    slow_watchers "$root"
-    stub_bin "$root/bin" wl-clip-persist 'exec 9<>"'"$root"'/hold"; read -r -t 3 -u 9; exit 0'
+    stub_bin "$root/bin" wl-paste "if [[ \"\$*\" == *\"--type text\"* ]]; then
+    '$SLEEP_BIN' 0.1
+    exit 1
+fi
+exec '$SLEEP_BIN' 30"
+    stub_bin "$root/bin" wl-clip-persist "exec '$SLEEP_BIN' 30"
 
-    status="$(WATCHER_EXIT=3 start_service "$home" "$root/bin")"
-
-    assert_status 3 "$status" "a dead watcher is the runner's failure"
+    status="$(start_service "$home" "$root/bin")"
+    assert_status 1 "$status" "a failing wl-paste watcher should still exit the runner so systemd restarts it"
 }
 
 test_the_private_formats_are_left_to_their_owner() {

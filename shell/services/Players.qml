@@ -7,6 +7,7 @@ import Quickshell.Services.Mpris
 import Caelestia
 import Caelestia.Config
 import qs.components.misc
+import qs.utils
 
 Singleton {
     id: root
@@ -16,8 +17,13 @@ Singleton {
     property alias manualActive: props.manualActive
 
     readonly property list<string> appVolumePlayers: ["Spotify", "Fastpotify", "YouTube Music"]
+    readonly property string artCacheDir: `${Paths.imagecache}/mpris`
 
     property string lastNowPlayingKey: ""
+    property string _cachedRemoteUrl: ""
+    property string _cachedLocalArt: ""
+    property string _downloadingArtUrl: ""
+    property string _queuedArtUrl: ""
 
     function getIdentity(player: MprisPlayer): string {
         if (!player)
@@ -228,6 +234,46 @@ Singleton {
         return "";
     }
 
+    function isRemoteUrl(url: string): bool {
+        return /^https?:\/\//i.test(url);
+    }
+
+    // kscreenlocker_greet blocks outbound network requests from QML Image;
+    // cache remote artwork locally so out-of-process clients receive a file:// URL.
+    function ensureLocalArt(url: string): string {
+        if (!url)
+            return "";
+        if (!root.isRemoteUrl(url))
+            return url;
+
+        if (url === root._cachedRemoteUrl && root._cachedLocalArt)
+            return root._cachedLocalArt;
+
+        if (artDownloadProc.running) {
+            if (root._downloadingArtUrl !== url)
+                root._queuedArtUrl = url;
+            return "";
+        }
+
+        const dst = `${root.artCacheDir}/${Qt.md5(url)}`;
+        const tmp = `${dst}.tmp`;
+        root._downloadingArtUrl = url;
+        artDownloadProc.targetUrl = url;
+        artDownloadProc.targetPath = dst;
+        artDownloadProc.command = [
+            "sh",
+            "-c",
+            "mkdir -p \"$1\" && { [ -s \"$2\" ] || (curl -fsSL --proto =http,https --proto-redir =http,https --max-time 10 --max-filesize 10485760 -o \"$3\" -- \"$4\" && mv -f \"$3\" \"$2\"); } && find \"$1\" -maxdepth 1 -type f ! -path \"$2\" -delete || { rm -f \"$3\"; exit 1; }",
+            "sh",
+            root.artCacheDir,
+            dst,
+            tmp,
+            url
+        ];
+        artDownloadProc.running = true;
+        return "";
+    }
+
     // Quickshell only emits postTrackChanged when trackid/url/title change, so late
     // artist updates (common with mpv-mpris + yt-dlp player) never retrigger it. Watch
     // title/artist too and toast once both are usable.
@@ -252,7 +298,10 @@ Singleton {
         Toaster.toast(qsTr("Now Playing"), qsTr("%1 - %2").arg(artist).arg(title), "music_note");
     }
 
-    onActiveChanged: lastNowPlayingKey = ""
+    onActiveChanged: {
+        lastNowPlayingKey = "";
+        root.ensureLocalArt(root.getArtUrl(root.active));
+    }
     onListChanged: {
         if (props.manualActive && !list.includes(props.manualActive))
             props.manualActive = null;
@@ -261,6 +310,7 @@ Singleton {
     Connections {
         function onPostTrackChanged(): void {
             root.maybeToastNowPlaying();
+            root.ensureLocalArt(root.getArtUrl(root.active));
         }
 
         function onTrackTitleChanged(): void {
@@ -271,7 +321,37 @@ Singleton {
             root.maybeToastNowPlaying();
         }
 
+        function onTrackArtUrlChanged(): void {
+            root.ensureLocalArt(root.getArtUrl(root.active));
+        }
+
         target: root.active
+    }
+
+    Process {
+        id: artDownloadProc
+
+        property string targetUrl: ""
+        property string targetPath: ""
+
+        onExited: (exitCode, exitStatus) => {
+            const url = targetUrl;
+            const path = targetPath;
+            targetUrl = "";
+            targetPath = "";
+            root._downloadingArtUrl = "";
+
+            if (exitCode === 0 && url && path) {
+                root._cachedRemoteUrl = url;
+                root._cachedLocalArt = `file://${path}`;
+            }
+
+            if (root._queuedArtUrl) {
+                const queued = root._queuedArtUrl;
+                root._queuedArtUrl = "";
+                root.ensureLocalArt(queued);
+            }
+        }
     }
 
     PersistentProperties {
@@ -342,7 +422,7 @@ Singleton {
             return JSON.stringify({
                 title: active?.trackTitle ?? "",
                 artist: active?.trackArtist ?? "",
-                artUrl: root.getArtUrl(active),
+                artUrl: root.ensureLocalArt(root.getArtUrl(active)),
                 status: MprisPlaybackState.toString(active?.playbackState ?? MprisPlaybackState.Stopped)
             });
         }

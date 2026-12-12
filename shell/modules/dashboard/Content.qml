@@ -61,8 +61,8 @@ Item {
         return allTabs.filter(tab => tab.enabled);
     }
 
-    readonly property real nonAnimWidth: view.implicitWidth + viewWrapper.anchors.margins * 2
-    readonly property real nonAnimHeight: tabs.implicitHeight + tabs.anchors.topMargin + view.implicitHeight + viewWrapper.anchors.margins * 2
+    readonly property real nonAnimWidth: dashboardTabs.length > 0 ? Math.ceil((view.implicitWidth + viewWrapper.anchors.margins * 2) / 2) * 2 : 0
+    readonly property real nonAnimHeight: dashboardTabs.length > 0 ? Math.ceil(tabs.implicitHeight + tabs.anchors.topMargin + view.implicitHeight + viewWrapper.anchors.margins * 2) : 0
 
     onDashboardTabsChanged: {
         if (dashboardTabs.length > 0 && screenState.dashboardTab >= dashboardTabs.length) {
@@ -121,7 +121,7 @@ Item {
         Flickable {
             id: view
 
-            readonly property int currentIndex: root.screenState.dashboardTab
+            readonly property int currentIndex: Math.min(root.screenState.dashboardTab, repeater.count - 1)
             readonly property Item currentItem: {
                 repeater.count;
                 return repeater.itemAt(currentIndex);
@@ -170,6 +170,11 @@ Item {
 
                     model: ScriptModel {
                         values: root.dashboardTabs
+                    }
+
+                    onCountChanged: {
+                        if (root.screenState.dashboardTab >= count)
+                            root.screenState.dashboardTab = Math.max(0, count - 1);
                     }
 
                     delegate: Loader {

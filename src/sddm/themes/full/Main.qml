@@ -203,8 +203,10 @@ Rectangle {
         id: mainCard
 
         property date currentTime: new Date()
-        property string day: Qt.formatDateTime(currentTime, "dddd").toUpperCase()
-        property string date: Qt.formatDateTime(currentTime, "d MMM").toUpperCase()
+        // Qt.formatDate with a format string always writes English day and month names;
+        // toLocaleDateString uses the names of the system language.
+        property string day: currentTime.toLocaleDateString(Qt.locale(), "dddd").toUpperCase()
+        property string date: currentTime.toLocaleDateString(Qt.locale(), "d MMM").toUpperCase()
         readonly property var fontAxesTitle: ({
                 "wght": 500,
                 "wdth": 30,

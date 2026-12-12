@@ -530,6 +530,40 @@ test_privileged_copy_tree_refuses_a_stage_that_reaches_outside_the_install_prefi
     assert_file_missing "$tmp/dest/etc/sudoers.d/evil"
 }
 
+# A login theme is copied into a directory the installer picked, so its files sit at the top
+# of the tree - Main.qml, components/... - and have none of the prefixes a build stages.
+test_privileged_copy_tree_accepts_a_contained_layout_when_asked() {
+    local tmp status
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/stage/components" "$tmp/dest"
+    printf 'import QtQuick\n' > "$tmp/stage/Main.qml"
+    printf 'theme.conf\n' > "$tmp/stage/theme.conf"
+    printf 'card\n' > "$tmp/stage/components/Card.qml"
+
+    privileged_copy_tree "$tmp/stage" "$tmp/dest" contained
+    status=$?
+
+    assert_status 0 "$status" "a tree dropped into a directory of its own needs no prefix"
+    assert_file_exists "$tmp/dest/Main.qml"
+    assert_file_exists "$tmp/dest/theme.conf"
+    assert_file_exists "$tmp/dest/components/Card.qml"
+}
+
+# The same tree without asking for that layout is what the installer used to do, and it is
+# what broke: every file is refused before the copy, leaving an empty theme directory.
+test_privileged_copy_tree_refuses_a_contained_layout_by_default() {
+    local tmp status
+    tmp="$(new_tmpdir)"
+    mkdir -p "$tmp/stage" "$tmp/dest"
+    printf 'import QtQuick\n' > "$tmp/stage/Main.qml"
+
+    privileged_copy_tree "$tmp/stage" "$tmp/dest" 2>/dev/null
+    status=$?
+
+    assert_status 1 "$status" "a staged build still may not write a bare file name"
+    assert_file_missing "$tmp/dest/Main.qml"
+}
+
 test_staged_path_is_installable_accepts_what_a_build_prefix_is_allowed_to_hold() {
     local path status
     for path in usr/bin/app usr/local/bin/app usr/lib/libapp.so usr/lib64/libapp.so \
@@ -590,12 +624,12 @@ make_theme_fixture() {
     printf 'png\n' > "$tmp/theme/assets/bg.png"
 }
 
-test_privileged_copy_tree_free_layout_installs_a_theme_shaped_tree() {
+test_privileged_copy_tree_contained_layout_installs_a_theme_shaped_tree() {
     local tmp status
     tmp="$(new_tmpdir)"
     make_theme_fixture "$tmp"
 
-    privileged_copy_tree "$tmp/theme" "$tmp/dest" free
+    privileged_copy_tree "$tmp/theme" "$tmp/dest" contained
     status=$?
 
     assert_status 0 "$status" "a tree the project ships may have any layout"
@@ -604,7 +638,7 @@ test_privileged_copy_tree_free_layout_installs_a_theme_shaped_tree() {
     assert_file_exists "$tmp/dest/assets/bg.png"
 }
 
-test_privileged_copy_tree_without_free_still_refuses_a_theme_shaped_tree() {
+test_privileged_copy_tree_without_contained_still_refuses_a_theme_shaped_tree() {
     local tmp status
     tmp="$(new_tmpdir)"
     make_theme_fixture "$tmp"
@@ -616,31 +650,31 @@ test_privileged_copy_tree_without_free_still_refuses_a_theme_shaped_tree() {
     assert_file_missing "$tmp/dest/Main.qml"
 }
 
-test_privileged_copy_tree_free_layout_still_refuses_a_setuid_file_and_a_link_out() {
+test_privileged_copy_tree_contained_layout_still_refuses_a_setuid_file_and_a_link_out() {
     local tmp status
     tmp="$(new_tmpdir)"
     make_theme_fixture "$tmp"
     chmod 4755 "$tmp/theme/Main.qml"
 
-    privileged_copy_tree "$tmp/theme" "$tmp/dest" free 2>/dev/null
+    privileged_copy_tree "$tmp/theme" "$tmp/dest" contained 2>/dev/null
     status=$?
-    assert_status 1 "$status" "free layout must not let a setuid file through"
+    assert_status 1 "$status" "contained layout must not let a setuid file through"
     assert_file_missing "$tmp/dest/Main.qml"
 
     chmod 0644 "$tmp/theme/Main.qml"
     ln -s /etc/passwd "$tmp/theme/escape"
-    privileged_copy_tree "$tmp/theme" "$tmp/dest" free 2>/dev/null
+    privileged_copy_tree "$tmp/theme" "$tmp/dest" contained 2>/dev/null
     status=$?
     assert_status 1 "$status" "nor a link that leaves the tree"
     assert_file_missing "$tmp/dest/Main.qml"
 }
 
-test_privileged_copy_tree_free_layout_still_refuses_a_tree_that_holds_nothing() {
+test_privileged_copy_tree_contained_layout_still_refuses_a_tree_that_holds_nothing() {
     local tmp status
     tmp="$(new_tmpdir)"
     mkdir -p "$tmp/theme/components" "$tmp/dest"
 
-    privileged_copy_tree "$tmp/theme" "$tmp/dest" free 2>/dev/null
+    privileged_copy_tree "$tmp/theme" "$tmp/dest" contained 2>/dev/null
     status=$?
 
     assert_status 1 "$status" "an empty theme must not report success"
@@ -656,13 +690,13 @@ test_privileged_copy_tree_says_why_it_refused() {
     assert_contains "$err" "is not under a path this install may write" "the refusal should name its reason"
 }
 
-test_the_real_login_theme_installs_with_free_layout() {
+test_the_real_login_theme_installs_with_contained_layout() {
     local root tmp status
     root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
     tmp="$(new_tmpdir)"
     mkdir -p "$tmp/dest"
 
-    privileged_copy_tree "$root/src/sddm/themes/full" "$tmp/dest" free
+    privileged_copy_tree "$root/src/sddm/themes/full" "$tmp/dest" contained
     status=$?
 
     assert_status 0 "$status" "the theme in this repository must pass the copy step 05 runs"
@@ -670,10 +704,10 @@ test_the_real_login_theme_installs_with_free_layout() {
     assert_file_exists "$tmp/dest/components/Avatar.qml"
 }
 
-test_step_05_copies_the_theme_and_the_shapes_with_free_layout() {
+test_step_05_copies_the_theme_and_the_shapes_with_contained_layout() {
     local root count
     root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-    count="$(grep -c 'privileged_copy_tree .* free; then' "$root/scripts/05-sddm-theme.sh")"
+    count="$(grep -c 'privileged_copy_tree .* contained; then' "$root/scripts/05-sddm-theme.sh")"
 
     assert_eq "2" "$count" "both tree copies of step 05 are laid out as the theme, not as /usr"
 }

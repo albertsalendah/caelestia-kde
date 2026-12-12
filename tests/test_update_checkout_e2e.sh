@@ -53,6 +53,7 @@ REQUIRED_IN_CHECKOUT=(
     shell/CMakeLists.txt
     installer/tui/CMakeLists.txt
     .github/version.env
+    .github/scripts/check_qml_deployment.py
     .gitmodules
     uninstall.sh
 )
@@ -119,6 +120,8 @@ ensure_fixture() {
 }
 
 # Runs the real updater against the fixture in $1, logging to $2, and prints its status.
+# $3 is the remote the updater's GitHub URL resolves to: the fixture, or a path that is
+# not a repository at all, which is how an unreachable remote looks to git.
 #
 # The updater updates the system and escalates through PATH lookups, so it is driven with a
 # PATH holding only the tools the checkout stage needs: the package-manager probes at the
@@ -126,7 +129,7 @@ ensure_fixture() {
 # otherwise touches the host. pkexec is the escalation route the script takes when there is
 # no terminal, which is how this runs.
 run_updater() {
-    local home="$1" log="$2" tool resolved
+    local home="$1" log="$2" remote="${3:-$FIXTURE_REMOTE}" tool resolved
     local tools="$home/tools"
 
     mkdir -p "$home" "$tools" "$home/.runtime" || return 1
@@ -144,7 +147,7 @@ run_updater() {
 [user]
     name = fixture
     email = fixture@example.invalid
-[url "$FIXTURE_REMOTE"]
+[url "$remote"]
     insteadOf = https://github.com/caelestia-kde/caelestia.git
     insteadOf = https://github.com/ladybug-me/caelestia-kde.git
 [protocol "file"]
@@ -219,6 +222,23 @@ test_a_second_update_reuses_the_checkout_without_losing_content() {
     repo="$(checkout_repo "$home")"
     assert_file_exists "$repo/assets/org.quickshell.desktop"
     assert_file_exists "$repo/src/dots/starship.toml"
+}
+
+# The channel is a stored choice, and a network that is down is not an answer about it.
+# Treating one as the other moved a dev install to main without anyone asking.
+test_an_unreachable_remote_leaves_the_channel_alone() {
+    require_tools || return 0
+    ensure_fixture || { fail "could not build the fixture repository"; return 0; }
+
+    local home="$TEST_ROOT/offline" log="$TEST_ROOT/offline.log" status
+
+    status="$(run_updater "$home" "$log" "$TEST_ROOT/no-such-remote")"
+
+    assert_ne 0 "$status" "a remote that cannot be reached should fail the run"
+    assert_file_contains "$log" "Could not reach" "the run should say what it could not do"
+    assert_file_missing "$(checkout_repo "$home")" "nothing should have been checked out"
+    assert_file_missing "$home/.config/quickshell/caelestia/.update_branch" \
+        "an unreachable remote must not record a different channel"
 }
 
 run_tests

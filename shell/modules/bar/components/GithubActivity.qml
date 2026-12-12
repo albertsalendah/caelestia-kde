@@ -8,6 +8,7 @@ import Caelestia.Config
 import qs.components
 import qs.components.controls
 import qs.services
+import qs.modules.bar
 import qs.modules.bar.components as BarComponents
 
 StyledRect {
@@ -28,7 +29,7 @@ StyledRect {
     readonly property int padding: Config.bar.github.background ? Tokens.padding.medium : Tokens.padding.small
     readonly property int cellSize: 12
     readonly property int cellSpacing: Tokens.spacing.small
-    readonly property int barThickness: Math.round(Tokens.sizes.bar.innerWidth * Math.max(0.6, !isNaN(Config.bar.scale) ? Config.bar.scale : 1.0))
+    readonly property int barThickness: BarWidgets.barThickness
     readonly property var displayDays: weekDays.length > 0 ? weekDays : [
         {
             color: Colours.layer(Colours.palette.m3outlineVariant, 2)
@@ -93,18 +94,12 @@ StyledRect {
     color: Qt.alpha(Colours.tPalette.m3surfaceContainer, Config.bar.github.background ? Colours.tPalette.m3surfaceContainer.a : 0)
     radius: Tokens.rounding.full
 
-    MouseArea {
-        anchors.fill: parent
-        acceptedButtons: Qt.RightButton
-        cursorShape: Qt.PointingHandCursor
-        onClicked: mouse => {
-            if (!root.popouts)
-                return;
-            root.popouts.currentName = "githubcontext";
-            root.popouts.currentCenter = root.isHorizontal ? root.mapToItem(null, root.implicitWidth / 2, 0).x : (root.mapToItem(null, 0, root.implicitHeight / 2).y ?? 0);
-            root.popouts.hasCurrent = true;
-            mouse.accepted = true;
-        }
+    PopoutMouseArea {
+        target: root
+        popouts: root.popouts
+        isHorizontal: root.isHorizontal
+        popoutName: "github"
+        contextName: "githubcontext"
     }
 
     Grid {

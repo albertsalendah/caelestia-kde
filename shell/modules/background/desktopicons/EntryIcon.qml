@@ -19,7 +19,7 @@ Item {
     property bool rounded: DesktopLayout.roundIcons
     property bool failed: false
 
-    readonly property bool tinted: materialYou && !failed
+    readonly property bool tinted: !!root.entry && root.entry.iconIsTintable(root.materialYou) && !failed
     readonly property alias status: image.status
 
     onEntryChanged: failed = false
@@ -29,13 +29,13 @@ Item {
         id: image
 
         anchors.fill: parent
-        source: !root.entry ? "" : root.failed ? root.entry.fallbackIconSource() : root.entry.iconSource(root.materialYou)
+        source: !root.entry || !root.visible ? "" : root.failed ? root.entry.fallbackIconSource() : root.entry.iconSource(root.materialYou)
         sourceSize.width: width
         sourceSize.height: height
         fillMode: Image.PreserveAspectFit
         asynchronous: true
         visible: !clip.active
-        layer.enabled: root.tinted
+        layer.enabled: root.visible && root.tinted
         layer.effect: Colouriser {
             sourceColor: "black"
             colorizationColor: {
@@ -47,7 +47,8 @@ Item {
         }
 
         onStatusChanged: {
-            if (status === Image.Error && root.materialYou && !root.failed)
+            // A picture that cannot be read falls back to the generic image icon.
+            if (status === Image.Error && (root.materialYou || root.entry?.isImage) && !root.failed)
                 root.failed = true;
         }
     }
@@ -57,7 +58,7 @@ Item {
         id: clip
 
         anchors.fill: parent
-        active: root.rounded && !root.tinted && image.status === Image.Ready
+        active: root.visible && root.rounded && !root.tinted && image.status === Image.Ready
 
         sourceComponent: MultiEffect {
             source: image
@@ -68,13 +69,25 @@ Item {
         }
     }
 
-    Rectangle {
+    Item {
         id: mask
 
         anchors.fill: parent
-        radius: width * 0.24
         visible: false
-        layer.enabled: true
+        layer.enabled: clip.active
         layer.smooth: true
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: image.paintedWidth > 0 ? image.paintedWidth : parent.width
+            height: image.paintedHeight > 0 ? image.paintedHeight : parent.height
+            radius: Math.min(width, height) * 0.24
+        }
+    }
+
+    Connections {
+        target: DesktopLayout
+
+        onShowPreviewsChanged: root.failed = false
     }
 }

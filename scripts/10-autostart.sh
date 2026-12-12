@@ -105,6 +105,12 @@ if [[ -z "\${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
     fi
 fi
 ${LOCKSCREEN_HEAL}
+# Report broken compiled modules before the QML error hides the missing library.
+# Diagnostics must never prevent an otherwise usable shell from starting.
+qml_check="$(dirname -- "$SHELL_CONFIG")/scripts/check-qml-libraries.sh"
+if [[ -f "\$qml_check" ]]; then
+    bash "\$qml_check" || true
+fi
 # No --daemonize: the unit supervises this process and sends its stdout/stderr to
 # the journal. Detaching would replace that with /dev/null, and every app launched
 # from the shell inherits those descriptors - which is how the shell was handing
@@ -140,6 +146,10 @@ RestartSec=5s
 TimeoutStopSec=5s
 Slice=session.slice
 Nice=-5
+# Transparent hugepages in "always" mode round the shell's many thread stacks and
+# allocation pools up to 2MB pages: about 275MB more RSS. Needs systemd 260+;
+# older versions warn about the unknown key and ignore it.
+MemoryTHP=madvise
 
 [Install]
 WantedBy=graphical-session.target

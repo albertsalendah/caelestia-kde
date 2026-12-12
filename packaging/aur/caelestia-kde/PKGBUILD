@@ -68,8 +68,8 @@ source=("$_source_url"
         'caelestia-autostart'
         'caelestia-shell.service')
 sha256sums=("$_source_sum"
-            '378569eb38a781d827570afdd08a8452dfcf36caabd373642080482918c151c6'
-            'f46f627c047dc846152c6c7eac14f6ae8fd04d3441378b3b29f216b068cad971')
+            '973d273be168625909295dc4157bfdeb5f7008b497866e8d2f660260ee418f7a'
+            '5ae858cb663912677f32795997b95c50b2eb67086ab79c564c47429a4279bd16')
 
 prepare() {
     cd "$srcdir/$pkgname-$pkgver"

@@ -34,6 +34,20 @@ Item {
     readonly property int columns: Math.max(1, Math.floor((root.implicitWidth - root.sidebarWidth - root.padding * 2 - Tokens.spacing.medium) / root.tileCellWidth))
     readonly property int rows: Math.ceil(root.count / root.columns)
 
+    readonly property int maxVisibleRows: 4
+    readonly property int visibleRows: root.currentCategory === "favorites" ? root.rows : Math.min(root.rows, root.maxVisibleRows)
+
+    // Reordering the pinned grid: the model's order is the config list's order, so a
+    // drag only has to move the tile in the model and write the ids back in sequence.
+    readonly property Item gridItem: grid
+    readonly property bool canReorder: root.currentCategory === "favorites" && grid.count > 1
+    /// Index of the tile being dragged, -1 when no drag is in flight.
+    property int dragFromIndex: -1
+    property int dragToIndex: -1
+    readonly property bool reordering: root.dragFromIndex >= 0
+    /// Set for the turn a drag ends in, so the release does not also launch the app.
+    property bool justReordered: false
+
     function sameItems(a: var, b: var): bool {
         if (a === b)
             return true;
@@ -56,11 +70,14 @@ Item {
             return list;
         if (sortSettings.sortMode !== "alpha")
             return list;
+        // Favourites are ordered by hand, so alphabetical sorting would undo a drag.
+        if (root.currentCategory === "favorites")
+            return list;
         const items = Array.from(list);
         const favourites = GlobalConfig.launcher.favouriteApps ?? [];
         const isFavourite = app => Boolean(app?.id) && Strings.testRegexList(favourites, app.id);
         const byName = (a, b) => (a?.name ?? "").localeCompare(b?.name ?? "", undefined, { sensitivity: "base" });
-        return items.filter(a => isFavourite(a)).sort(byName).concat(items.filter(a => !isFavourite(a)).sort(byName));
+        return items.filter(a => isFavourite(a)).concat(items.filter(a => !isFavourite(a)).sort(byName));
     }
 
     function setSortMode(mode: string): void {
@@ -147,8 +164,48 @@ Item {
         contextMenu.openFor(app, targetItem);
     }
 
+    function beginReorder(index: int): void {
+        if (!root.canReorder)
+            return;
+        root.dragFromIndex = index;
+        root.dragToIndex = index;
+    }
+
+    function updateReorder(point: point): void {
+        if (!root.reordering)
+            return;
+        const index = grid.indexAt(point.x, point.y);
+        root.dragToIndex = index < 0 ? grid.count - 1 : index;
+    }
+
+    function endReorder(): void {
+        if (!root.reordering)
+            return;
+        const from = root.dragFromIndex;
+        const to = root.dragToIndex;
+        root.dragFromIndex = -1;
+        root.dragToIndex = -1;
+        root.justReordered = true;
+        Qt.callLater(() => root.justReordered = false);
+        if (from < 0 || to < 0 || from === to)
+            return;
+
+        const values = Array.from(gridModel.values);
+        if (from >= values.length || to >= values.length)
+            return;
+        const moved = values.splice(from, 1)[0];
+        values.splice(to, 0, moved);
+
+        // Only literal pins carry a position; a regex entry stays where the user put
+        // it and keeps matching whatever lands in the category.
+        const entries = Array.from(GlobalConfig.launcher.favouriteApps ?? []);
+        const pinned = values.map(a => a.id).filter(id => entries.includes(id));
+        GlobalConfig.launcher.favouriteApps = [...pinned, ...entries.filter(e => Strings.isRegex(e))];
+        root.refresh();
+    }
+
     implicitWidth: Math.min(Tokens.sizes.launcher.browseWidth, root.maxWidth)
-    implicitHeight: root.padding * 2 + (root.count === 0 ? root.tileCellHeight * 2 : root.rows * root.tileCellHeight)
+    implicitHeight: root.padding * 2 + (root.count === 0 ? root.tileCellHeight * 2 : root.visibleRows * root.tileCellHeight)
 
     Component.onCompleted: {
         root.refresh();
@@ -265,6 +322,7 @@ Item {
                 delegate: AppTile {
                     browser: root
                     selected: grid.currentIndex === index
+                    reorderable: root.canReorder
                 }
             }
 

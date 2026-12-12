@@ -45,6 +45,8 @@ StyledRect {
         popouts.currentName = name;
         popouts.currentCenter = root.centerFor();
         popouts.hasCurrent = true;
+        if (name === "clock")
+            popouts.staysOpen = true;
     }
 
     implicitWidth: isHorizontal ? (horizontalLayout.implicitWidth + root.padding * 2) : barThickness

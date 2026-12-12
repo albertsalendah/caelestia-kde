@@ -214,7 +214,7 @@ Item {
                     type: TextButton.Tonal
                     icon: "logout"
                     text: qsTr("Log Out")
-                    onClicked: root.triggerSessionCommand(["sh", "-c", "[ -e $XDG_RUNTIME_DIR/caelestia-session-active ] && exec systemctl --user stop graphical-session.target; qdbus6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logout 2>/dev/null || systemctl --user stop graphical-session.target"])
+                    onClicked: root.triggerSessionCommand(Config.session.commands.logout)
                 }
 
                 IconTextButton {
@@ -222,7 +222,7 @@ Item {
                     type: TextButton.Tonal
                     icon: "bedtime"
                     text: qsTr("Sleep")
-                    onClicked: root.triggerSessionCommand(["suspendThenHibernate"])
+                    onClicked: root.triggerSessionCommand(Config.session.commands.sleep)
                 }
 
                 IconTextButton {
@@ -345,7 +345,7 @@ Item {
 
                 onClicked: {
                     powerMenu.expanded = false;
-                    root.triggerSessionCommand(["sh", "-c", "[ -e $XDG_RUNTIME_DIR/caelestia-session-active ] && exec systemctl --user stop graphical-session.target; qdbus6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logout 2>/dev/null || systemctl --user stop graphical-session.target"]);
+                    root.triggerSessionCommand(Config.session.commands.logout);
                 }
             },
             MenuItem {
@@ -354,7 +354,7 @@ Item {
 
                 onClicked: {
                     powerMenu.expanded = false;
-                    root.triggerSessionCommand(["suspendThenHibernate"]);
+                    root.triggerSessionCommand(Config.session.commands.sleep);
                 }
             },
             MenuItem {

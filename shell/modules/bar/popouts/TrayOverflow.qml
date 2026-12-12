@@ -19,14 +19,12 @@ Item {
     required property var popouts
     property real scaleOffset: 1.0
     property real fontScale: 1.0
+    property bool ready: false
     property bool _isSidebarOpen: false
-    // The box is its own surface, the same wash the tray's pill is drawn in, so it reads
-    // as one panel whether it hangs over the bar or past it. Its frame is only the room
-    // the glyphs need to not sit under the pointer's edge.
+    // The box floats clear of the bar when open; its frame is only the room the glyphs
+    // need to not sit under the pointer's edge.
     readonly property real popoutMargin: Tokens.padding.small
-    // It draws that surface itself, so the drawer puts nothing behind it: a plate or a
-    // blur of its own would only show at the edges, offset from the panel they back.
-    readonly property bool popoutOwnSurface: true
+    readonly property real radius: Tokens.rounding.large * root.scaleOffset
 
     readonly property var items: TrayRegistry.overflowItems
     // The icon under the pointer and what it is called. The box is a popout of its own,
@@ -43,16 +41,17 @@ Item {
     // wider once those are full. A box is a place to put things, so it keeps room for a
     // few before it holds any: one icon should not leave a hole the size of one icon.
     readonly property int maxRows: 4
-    readonly property int minColumns: 3
-    readonly property int minRows: 2
+    readonly property int minColumns: 1
+    readonly property int minRows: 1
     readonly property int filled: root.items.length + root.widgets.length
     readonly property int columns: Math.max(root.minColumns, Math.ceil(Math.sqrt(root.filled)), Math.ceil(root.filled / root.maxRows))
     readonly property int rows: Math.max(root.minRows, Math.ceil(root.filled / root.columns))
 
-    readonly property real cell: 34 * root.scaleOffset * root.fontScale
+    readonly property real cell: 44 * root.scaleOffset * root.fontScale
     readonly property real gap: Tokens.spacing.small * root.scaleOffset
-    readonly property real gridWidth: root.columns * root.cell + (root.columns - 1) * root.gap
-    readonly property real gridHeight: root.rows * root.cell + (root.rows - 1) * root.gap
+    readonly property real innerPadding: Tokens.padding.medium * root.scaleOffset
+    readonly property real gridWidth: root.columns * root.cell + (root.columns - 1) * root.gap + root.innerPadding * 2
+    readonly property real gridHeight: root.rows * root.cell + (root.rows - 1) * root.gap + root.innerPadding * 2
     // The box leans in when a drag is over it, so it is obvious the icon will land
     // here rather than being dropped somewhere else.
     readonly property bool targeted: TrayDrag.active && root.trayDropAt(TrayDrag.window, TrayDrag.pos.x, TrayDrag.pos.y)
@@ -141,30 +140,42 @@ Item {
     width: implicitWidth
     height: implicitHeight
 
-    Component.onCompleted: TrayDrag.register(root)
+    Component.onCompleted: {
+        TrayDrag.register(root);
+        Qt.callLater(() => root.ready = true);
+    }
 
     Component.onDestruction: TrayDrag.unregister(root)
 
     Behavior on implicitWidth {
+        enabled: root.ready
+
         Anim {
             type: Anim.DefaultSpatial
         }
     }
 
     Behavior on implicitHeight {
+        enabled: root.ready
+
         Anim {
             type: Anim.DefaultSpatial
         }
     }
 
-    // The box draws its own panel, so the glyphs sit on one surface instead of the bar's
-    // colour above and the desktop below. It is mixed from the opaque palette: it hangs
-    // over the desktop, where the transparent one would barely show.
+    // Highlight the box border when a drag is hovering over it.
     StyledRect {
         anchors.fill: parent
         z: -1
         radius: Tokens.rounding.large * root.scaleOffset
-        color: Qt.alpha(Colours.palette.m3surfaceContainer, 0.92)
+        color: "transparent"
+        border.width: root.targeted ? 1.5 : 0
+        border.color: Colours.palette.m3primary
+        opacity: root.targeted ? 1 : 0
+
+        Behavior on opacity {
+            Anim {}
+        }
     }
 
     Grid {
@@ -209,7 +220,20 @@ Item {
                 implicitWidth: root.cell
                 implicitHeight: root.cell
 
+                StyledRect {
+                    anchors.fill: parent
+                    radius: Tokens.rounding.medium * root.scaleOffset
+                    color: Colours.palette.m3surfaceContainerHighest
+                    opacity: tileIcon.hovered ? 0.65 : 0
+
+                    Behavior on opacity {
+                        Anim {}
+                    }
+                }
+
                 BarComponents.TrayItem {
+                    id: tileIcon
+
                     anchors.centerIn: parent
                     modelData: tile.modelData
                     popouts: root.popouts
@@ -243,6 +267,17 @@ Item {
                 implicitWidth: root.cell
                 implicitHeight: root.cell
 
+                StyledRect {
+                    anchors.fill: parent
+                    radius: Tokens.rounding.medium * root.scaleOffset
+                    color: Colours.palette.m3surfaceContainerHighest
+                    opacity: icon.hovered ? 0.65 : 0
+
+                    Behavior on opacity {
+                        Anim {}
+                    }
+                }
+
                 BarComponents.StatusIcon {
                     id: icon
 
@@ -259,15 +294,16 @@ Item {
                 // A cell is one cell whatever it holds: a widget drawn wider than that
                 // is fitted into it, the way a thumbnail is, rather than being allowed
                 // to push the box open.
-                BarComponents.BarWidgetCell {
-                    readonly property real fit: Math.min(1, root.cell / Math.max(1, implicitWidth, implicitHeight))
+                    BarComponents.BarWidgetCell {
+                        readonly property real fit: Math.min(1, root.cell / Math.max(1, implicitWidth, implicitHeight))
 
-                    anchors.centerIn: parent
-                    visible: !widgetCell.isIcon
-                    entry: widgetCell.modelData
-                    popouts: root.popouts
-                    scale: fit
-                }
+                        anchors.centerIn: parent
+                        visible: !widgetCell.isIcon
+                        entry: widgetCell.modelData
+                        popouts: root.popouts
+                        scale: fit
+                        smooth: true
+                    }
             }
         }
 

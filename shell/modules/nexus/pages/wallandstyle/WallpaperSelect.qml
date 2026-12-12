@@ -115,10 +115,8 @@ PageBase {
     scrollable: false
 
     onSortColorChanged: {
-        if (sortColor === "transparent") {
-            wallpaperColors = ({});
+        if (sortColor === "transparent")
             colorDistances = ({});
-        }
     }
 
     Item {
@@ -128,6 +126,24 @@ PageBase {
             interval: 250
             onTriggered: {
                 root.analyzeColors();
+            }
+        }
+
+        // Analysers live here, not in the grid tiles: a tile only exists while on screen,
+        // so each re-sort fed new wallpapers into the visible tiles, which analysed them and
+        // re-sorted again, so the grid kept shuffling. Here every wallpaper is analysed once.
+        Instantiator {
+            model: root.sortColor !== "transparent" ? Wallpapers.list.filter(w => w.parentDir === Paths.wallsdir && !(w.path in root.wallpaperColors)) : []
+
+            delegate: ImageAnalyser {
+                required property var modelData
+
+                source: modelData.path
+                rescaleSize: 64
+                onDominantColourChanged: {
+                    root.wallpaperColors[modelData.path] = dominantColour;
+                    root.restartSortDebouncer();
+                }
             }
         }
     }
@@ -344,21 +360,6 @@ PageBase {
                             root.nState.openSubPage("wallpaperCategory");
                         } else {
                             Wallpapers.setWallpaper(modelData.path);
-                        }
-                    }
-
-                    ImageAnalyser {
-                        id: colorAnalyzer
-
-                        source: (root.sortColor !== "transparent" && wallItem.modelData && wallItem.modelData.parentDir === Paths.wallsdir) ? wallItem.modelData.path : ""
-                        rescaleSize: 64
-                        onDominantColourChanged: {
-                            if (wallItem.modelData && dominantColour.a > 0) {
-                                root.wallpaperColors[wallItem.modelData.path] = dominantColour;
-                                if (root.sortColor !== "transparent") {
-                                    root.restartSortDebouncer();
-                                }
-                            }
                         }
                     }
                 }

@@ -80,9 +80,21 @@ DelegateChooser {
 
             sourceComponent: Tray {
                 popouts: root.popouts
-                showTrayIcons: trayLoader.systemTray ? root.bar.systemTrayShowsIcons : true
-                widgetEntries: trayLoader.systemTray ? root.bar.systemTrayEntries : []
+                zone: trayLoader.zone
+                showTrayIcons: true
+                widgetEntries: trayLoader.systemTray ? root.bar.trayEntriesFor(trayLoader.zone) : []
                 widgetDelegate: trayLoader.systemTray ? root : null
+            }
+        }
+    }
+    DelegateChoice {
+        roleValue: "pinnedTray"
+        delegate: WrappedLoader {
+            id: pinnedLoader
+
+            sourceComponent: PinnedTray {
+                popouts: root.popouts
+                inStatusPill: pinnedLoader.zone === BarPlacements.trayZone || (root.bar ? root.bar.statusEntriesFor(pinnedLoader.zone).some(entry => entry.id === "pinnedTray") : false)
             }
         }
     }
@@ -108,6 +120,18 @@ DelegateChooser {
         }
     }
     DelegateChoice {
+        roleValue: "statusIcons"
+        delegate: WrappedLoader {
+            id: statusGroupLoader
+
+            sourceComponent: StatusIcons {
+                zone: statusGroupLoader.zone
+                entries: root.bar ? root.bar.statusEntriesFor(statusGroupLoader.zone) : []
+                widgetDelegate: root
+            }
+        }
+    }
+    DelegateChoice {
         roleValue: "statusIcon"
         delegate: WrappedLoader {
             id: statusLoader
@@ -118,21 +142,6 @@ DelegateChooser {
                 bar: root.bar
                 draggable: statusLoader.draggable
             }
-        }
-    }
-    DelegateChoice {
-        roleValue: "kbLayoutIndicator"
-        delegate: WrappedLoader {
-            visible: enabled && (Kwin.kbLayout || "").length > 0
-            sourceComponent: KbLayoutIndicator {
-                popouts: root.popouts
-            }
-        }
-    }
-    DelegateChoice {
-        roleValue: "notificationsIndicator"
-        delegate: WrappedLoader {
-            sourceComponent: NotificationsIndicator {}
         }
     }
     DelegateChoice {
@@ -210,6 +219,7 @@ DelegateChooser {
     DelegateChoice {
         roleValue: "media"
         delegate: WrappedLoader {
+            visible: enabled && (!Config.bar.media.autoHide || Players.sourcePlayer(Config.bar.media.excludedSources) !== null)
             sourceComponent: Media {
                 popouts: root.popouts
             }

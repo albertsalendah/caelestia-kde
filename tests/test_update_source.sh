@@ -37,12 +37,12 @@ case " $* " in
     *" ls-remote "*)
         case " $* " in *" --tags "*) exit 2 ;; esac
         exit "${STUB_LS_STATUS:-0}" ;;
-    *" clone "*) for last; do :; done; mkdir -p "$last"; exit 0 ;;
+    *" clone "*) exit 1 ;;
     *" fetch "*) exit 0 ;;
 esac
 exec "$REAL_GIT" "$@"
 STUB
-    printf '#!/usr/bin/env bash\nexit 1\n' > "$dir/flock"
+    printf '#!/usr/bin/env bash\nexit 0\n' > "$dir/flock"
     for name in apt-get dnf flatpak checkupdates notify-send; do
         printf '#!/usr/bin/env bash\nexit 0\n' > "$dir/$name"
     done

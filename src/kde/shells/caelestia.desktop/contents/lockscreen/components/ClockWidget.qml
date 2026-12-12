@@ -129,7 +129,9 @@ ColumnLayout {
     Text {
         id: dateText
         Layout.alignment: Qt.AlignHCenter
-        text: Qt.formatDate(root.currentTime, "dddd • d MMM").toUpperCase()
+        // Qt.formatDate with a format string always writes English day and month names;
+        // toLocaleDateString uses the names of the system language.
+        text: root.currentTime.toLocaleDateString(Qt.locale(), "dddd • d MMM").toUpperCase()
         font {
             family: root.clockFontFamily
             pointSize: Math.max(10, Math.round(14 * root.centerScale))

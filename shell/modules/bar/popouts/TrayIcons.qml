@@ -31,7 +31,7 @@ ColumnLayout {
             items[item.key] = item;
         return items;
     }
-    readonly property real rowHeight: 30 * root.scaleOffset * root.fontScale
+    readonly property real rowHeight: 38 * root.scaleOffset * root.fontScale
 
     function iconIdOf(row: var): string {
         const statusId = BarWidgets.statusIconId(row.id);
@@ -143,7 +143,7 @@ ColumnLayout {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 model: rowModel
-                spacing: Tokens.spacing.extraSmall * root.scaleOffset
+                spacing: Tokens.spacing.small * root.scaleOffset
 
                 StyledScrollBar.vertical: StyledScrollBar {
                     flickable: list

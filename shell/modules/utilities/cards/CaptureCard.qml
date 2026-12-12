@@ -7,6 +7,7 @@ import Caelestia.Components
 import Caelestia.Config
 import qs.components
 import qs.components.controls
+import qs.components.misc
 import qs.services
 import qs.utils
 
@@ -30,6 +31,16 @@ StyledRect {
     radius: Tokens.rounding.large
     color: Colours.tPalette.m3surfaceContainer
     clip: true
+
+    // The open card shows live state, so keep the recorder's fast probe running
+    // while it is expanded; collapsed and idle it can fall back to the slow poll.
+    Loader {
+        active: root.isExpanded
+
+        sourceComponent: Ref {
+            service: Recorder
+        }
+    }
 
     Behavior on implicitHeight {
         Anim {}

@@ -23,7 +23,7 @@ BarIcon {
     draggable: true
     dragKind: "icon"
     dragKey: root.key
-    tooltip: root.modelData ? (root.modelData.title || root.modelData.id) : ""
+    tooltip: root.modelData ? TrayRegistry.displayName(root.modelData) : ""
     accessibleName: root.tooltip
     accessibleDescription: root.hasMenuEntries && root.popouts ? qsTr("Left-click activates, right-click opens the menu, middle-click runs the secondary action.") : qsTr("Left-click activates, middle- or right-click runs the secondary action.")
 
@@ -38,10 +38,9 @@ BarIcon {
     }
 
     // The menu belongs to the app, so it is asked for by name; an app without one has
-    // only its second action to offer. A menu is opened to be picked from, so it stays
-    // open the way the hidden-icons box does: moving the pointer from the icon towards it
-    // crosses a gap that is neither the bar nor the menu, and a transient popout was taken
-    // away there. A click elsewhere, Escape, or choosing an entry dismisses it.
+    // only its second action to offer. A menu opened with a click is there to pick
+    // from, so it stays open until it is dismissed rather than closing when the pointer
+    // leaves the icon before the app's entries have arrived and sized the panel.
     onContextMenuRequested: {
         if (root.hasMenuEntries && root.popouts) {
             root.openPopout(root.popoutName);

@@ -780,7 +780,7 @@ Item {
                         id: editedLabel
 
                         anchors.centerIn: parent
-                        text: root.selectedNote ? qsTr("Edited %1").arg(new Date(root.selectedNote.updated).toLocaleTimeString(Qt.locale(), "hh:mm")) : ""
+                        text: root.selectedNote ? qsTr("Edited %1").arg(new Date(root.selectedNote.updated).toLocaleTimeString(Time.locale, "hh:mm")) : ""
                         font: Tokens.font.body.small
                         opacity: 0.7
                         color: Colours.palette.m3onSurfaceVariant

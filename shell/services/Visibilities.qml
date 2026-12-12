@@ -14,6 +14,7 @@ Singleton {
     property var bars: new Map()
     property var docks: new Map()
     property var dockPanels: new Map()
+    property var clipboardIcons: new Map()
     property var exclusions: new Map()
     property string initialSidebarTab: ""
     property string lastSidebarTab: "notifications"
@@ -40,7 +41,6 @@ Singleton {
     property real dragWidth: 0
     property real dragHeight: 0
     property string streamClaim: ""
-    property var clipboardOpeners: new Map()
     // The launcher is one panel across outputs, so the screen that opened it owns
     // it. `launcherMode` is the mode it is in: "" for the app grid. The service
     // seeds both when the launcher opens; the launcher keeps the mode in sync with
@@ -86,24 +86,6 @@ Singleton {
         });
     }
 
-    // The bar's status icons register a function per screen that opens the
-    // clipboard popout there; it answers whether it could.
-    function registerClipboardOpener(screenName: string, opener: var): void {
-        clipboardOpeners.set(screenName, opener);
-    }
-
-    function unregisterClipboardOpener(screenName: string, opener: var): void {
-        if (clipboardOpeners.get(screenName) === opener)
-            clipboardOpeners.delete(screenName);
-    }
-
-    // Opens (or closes, when it is already open) the clipboard popout on the screen
-    // the pointer is on. False when no bar there has a place for it.
-    function openClipboardPopout(): bool {
-        const opener = clipboardOpeners.get(Kwin.cursorOutputName()) ?? clipboardOpeners.values().next().value;
-        return opener ? opener() : false;
-    }
-
     function unload(visibilities: DrawerVisibilities): void {
         for (const monitor of screens.keys()) {
             if (screens.get(monitor) !== visibilities)
@@ -121,6 +103,15 @@ Singleton {
     function registerBar(screen: ShellScreen, barWrapper: var): void {
         bars.set(screen.name, barWrapper);
         bars = new Map(bars);
+    }
+    function registerClipboardIcon(screenName: string, icon: var): void {
+        if (!screenName)
+            return;
+        clipboardIcons.set(screenName, icon);
+    }
+    function unregisterClipboardIcon(screenName: string, icon: var): void {
+        if (clipboardIcons.get(screenName) === icon)
+            clipboardIcons.delete(screenName);
     }
     function registerDockPanel(screen: ShellScreen, dockPanelWrapper: var): void {
         dockPanels.set(screen.name, dockPanelWrapper);
@@ -175,6 +166,36 @@ Singleton {
         setLauncherOwner(v, true);
         launcherOpened(mode);
         v.launcher = true;
+    }
+    function activeBar(): var {
+        const name = Kwin.cursorOutputName() || Kwin.focusedMonitor?.name || "";
+        return bars.get(name) || bars.values().next().value || null;
+    }
+    function toggleClipboard(): void {
+        const target = GlobalConfig.utilities.clipboardTarget ?? "bar";
+        if (target === "launcher") {
+            toggleLauncher("clipboard");
+            return;
+        }
+        const bar = activeBar();
+        const popouts = bar?.popouts;
+        if (!popouts) {
+            toggleLauncher("clipboard");
+            return;
+        }
+        if (popouts.hasCurrent && popouts.currentName === "clipboard") {
+            popouts.close();
+            return;
+        }
+        popouts.sourcePanel = "bar";
+        popouts.currentName = "clipboard";
+        const icon = clipboardIcons.get(bar.screen.name);
+        if (icon && icon.visible)
+            popouts.currentCenter = bar.isHorizontal ? icon.mapToItem(null, icon.width / 2, 0).x : icon.mapToItem(null, 0, icon.height / 2).y;
+        else
+            popouts.currentCenter = (bar.isHorizontal ? bar.screen.width : bar.screen.height) / 2;
+        popouts.staysOpen = true;
+        popouts.hasCurrent = true;
     }
     function closeLauncher(): void {
         if (launcherScreen)

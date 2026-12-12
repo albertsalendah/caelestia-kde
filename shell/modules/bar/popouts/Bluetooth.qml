@@ -87,7 +87,7 @@ ColumnLayout {
 
             Repeater {
                 model: ScriptModel {
-                    values: [...Bluetooth.devices.values].sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired) || a.name.localeCompare(b.name)) // qmllint disable unresolved-type
+                    values: [...Bluetooth.devices.values].sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired) || (Number(!a.deviceName) - Number(!b.deviceName)) || a.name.localeCompare(b.name)) // qmllint disable unresolved-type
                 }
 
                 Item {
@@ -170,7 +170,7 @@ ColumnLayout {
                         Loader {
                             visible: status === Loader.Ready
                             asynchronous: true
-                            active: device.modelData.bonded
+                            active: device.modelData.paired
                             sourceComponent: Item {
                                 implicitWidth: connectBtn.implicitWidth
                                 implicitHeight: connectBtn.implicitHeight

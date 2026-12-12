@@ -56,6 +56,10 @@ Singleton {
     property bool confirming: false
     property int secondsLeft: 0
     property var previous: []
+    // Outputs reappear before KScreen has settled their priorities, and they can come back in a
+    // different order after sleep. The signature covers the order as well as the set, because a
+    // wake can re-announce the same two outputs the other way around.
+    readonly property string screenSignature: Quickshell.screens.map(s => s.name).join(",")
 
     function refresh(): void {
         if (!listProcess.running)
@@ -192,6 +196,8 @@ Singleton {
         revertProcess.running = true;
     }
 
+    onScreenSignatureChanged: settleTimer.restart()
+
     Process {
         id: listProcess
 
@@ -226,6 +232,13 @@ Singleton {
                 root.loaded = true;
             }
         }
+    }
+
+    Timer {
+        id: settleTimer
+
+        interval: 1000
+        onTriggered: root.refresh()
     }
 
     Timer {

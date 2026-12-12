@@ -2,15 +2,53 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtCore
 import Caelestia.Config
 import qs.components
 import qs.components.filedialog
 import qs.services
+import qs.utils
+import "userdirs.js" as UserDirs
 
 StyledRect {
     id: root
 
     required property var dialog
+
+    // dir: real folder under $HOME, resolved from the XDG user dirs so it is
+    // always correct regardless of system language (e.g. "Descargas" instead
+    // of "Downloads"). Shown as-is, so no translation is needed. Falls back to
+    // the English name when the dir lives outside $HOME.
+    readonly property var places: [
+        {
+            dir: "Home",
+            icon: "home"
+        },
+        {
+            dir: UserDirs.nameForPath(Paths.toLocalFile(StandardPaths.writableLocation(StandardPaths.DownloadLocation)), Paths.home, "Downloads"),
+            icon: "file_download"
+        },
+        {
+            dir: UserDirs.nameForPath(Paths.toLocalFile(StandardPaths.writableLocation(StandardPaths.DesktopLocation)), Paths.home, "Desktop"),
+            icon: "desktop_windows"
+        },
+        {
+            dir: UserDirs.nameForPath(Paths.toLocalFile(StandardPaths.writableLocation(StandardPaths.DocumentsLocation)), Paths.home, "Documents"),
+            icon: "description"
+        },
+        {
+            dir: UserDirs.nameForPath(Paths.toLocalFile(StandardPaths.writableLocation(StandardPaths.MusicLocation)), Paths.home, "Music"),
+            icon: "music_note"
+        },
+        {
+            dir: UserDirs.nameForPath(Paths.toLocalFile(StandardPaths.writableLocation(StandardPaths.PicturesLocation)), Paths.home, "Pictures"),
+            icon: "image"
+        },
+        {
+            dir: UserDirs.nameForPath(Paths.toLocalFile(StandardPaths.writableLocation(StandardPaths.MoviesLocation)), Paths.home, "Videos"),
+            icon: "video_library"
+        }
+    ]
 
     implicitWidth: Sizes.sidebarWidth
     implicitHeight: inner.implicitHeight + Tokens.padding.medium * 2
@@ -36,13 +74,13 @@ StyledRect {
         }
 
         Repeater {
-            model: ["Home", "Downloads", "Desktop", "Documents", "Music", "Pictures", "Videos"]
+            model: root.places
 
             StyledRect {
                 id: place
 
-                required property string modelData
-                readonly property bool selected: modelData === root.dialog.cwd[root.dialog.cwd.length - 1]
+                required property var modelData
+                readonly property bool selected: modelData.dir === root.dialog.cwd[root.dialog.cwd.length - 1]
 
                 Layout.fillWidth: true
                 implicitHeight: placeInner.implicitHeight + Tokens.padding.medium * 2
@@ -53,10 +91,10 @@ StyledRect {
                 StateLayer {
                     color: place.selected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
                     onClicked: {
-                        if (place.modelData === "Home")
+                        if (place.modelData.dir === "Home")
                             root.dialog.cwd = ["Home"];
                         else
-                            root.dialog.cwd = ["Home", place.modelData];
+                            root.dialog.cwd = ["Home", place.modelData.dir];
                     }
                 }
 
@@ -71,24 +109,7 @@ StyledRect {
                     spacing: Tokens.spacing.medium
 
                     MaterialIcon {
-                        text: {
-                            const p = place.modelData;
-                            if (p === "Home")
-                                return "home";
-                            if (p === "Downloads")
-                                return "file_download";
-                            if (p === "Desktop")
-                                return "desktop_windows";
-                            if (p === "Documents")
-                                return "description";
-                            if (p === "Music")
-                                return "music_note";
-                            if (p === "Pictures")
-                                return "image";
-                            if (p === "Videos")
-                                return "video_library";
-                            return "folder";
-                        }
+                        text: place.modelData.icon
                         color: place.selected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
                         fontStyle: Tokens.font.icon.medium
                         fill: place.selected ? 1 : 0
@@ -102,7 +123,7 @@ StyledRect {
 
                     StyledText {
                         Layout.fillWidth: true
-                        text: place.modelData
+                        text: place.modelData.dir
                         color: place.selected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurface
                         font: Tokens.font.body.small
                         elide: Text.ElideRight

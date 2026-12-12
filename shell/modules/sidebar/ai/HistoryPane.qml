@@ -107,11 +107,11 @@ Item {
         case "minutes":
             return qsTr("%1 min ago").arg(age.minutes);
         case "time":
-            return Qt.formatTime(d, "hh:mm");
+            return d.toLocaleTimeString(Time.locale, "hh:mm");
         case "weekday":
-            return Qt.formatDateTime(d, "ddd hh:mm");
+            return d.toLocaleString(Time.locale, "ddd hh:mm");
         case "date":
-            return Qt.formatDate(d, "MMM d");
+            return d.toLocaleDateString(Time.locale, Time.dayMonthFormat);
         case "fullDate":
             return Qt.formatDate(d, "yyyy-MM-dd");
         default:
@@ -699,6 +699,8 @@ Item {
             id: clearAllButton
 
             readonly property bool holding: clearLayer.pressed
+            // Read by the tooltip, which shows on its target's hovered.
+            readonly property bool hovered: clearLayer.containsMouse
             property real holdProgress: 0
             property bool showHoldHint: false
 

@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtMultimedia
 import Quickshell
 import Caelestia.Config
 import qs.components
@@ -19,6 +20,7 @@ Item {
     property string source
     readonly property bool isVideo: Images.isVideo(String(source).replace(/^file:\/\//, ""))
     readonly property string displaySource: root.isVideo ? Wallpapers.thumbFor(source) : source
+    readonly property string previewSource: String(root.source || "").startsWith("file:") ? String(root.source) : "file://" + String(root.source || "")
     property alias text: label.text
     property alias radius: imgWrapper.radius
     property alias imgHeight: imgWrapper.implicitHeight
@@ -94,6 +96,28 @@ Item {
                 }
             }
 
+            // Videos are listed as their extracted frame, which says nothing about
+            // how the wallpaper moves. Play the real thing under the pointer.
+            Loader {
+                anchors.fill: parent
+                active: root.isVideo && stateLayer.containsMouse
+
+                sourceComponent: Item {
+                    MediaPlayer {
+                        source: root.previewSource
+                        autoPlay: true
+                        loops: MediaPlayer.Infinite
+                        videoOutput: previewOutput
+                    }
+                    VideoOutput {
+                        id: previewOutput
+
+                        anchors.fill: parent
+                        fillMode: VideoOutput.PreserveAspectCrop
+                    }
+                }
+            }
+
             StyledRect {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
@@ -139,6 +163,8 @@ Item {
     }
 
     StateLayer {
+        id: stateLayer
+
         anchors.bottomMargin: root.fillLabel ? 0 : layout.implicitHeight - imgWrapper.implicitHeight
         disabled: !root.clickable
         onClicked: root.clicked()

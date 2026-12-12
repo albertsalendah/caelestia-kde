@@ -323,5 +323,33 @@ PageBase {
             stepSize: 5
             onMoved: v => GlobalConfig.dashboard.dragThreshold = v
         }
+
+        SectionHeader {
+            text: qsTr("Refresh")
+        }
+
+        StepperRow {
+            first: true
+            label: qsTr("Media refresh")
+            subtext: qsTr("How often the media position updates (ms)")
+            reset: ({ node: GlobalConfig.dashboard, setting: "mediaUpdateInterval" })
+            value: GlobalConfig.dashboard.mediaUpdateInterval
+            from: 100
+            to: 2000
+            stepSize: 50
+            onMoved: v => GlobalConfig.dashboard.mediaUpdateInterval = v
+        }
+
+        StepperRow {
+            last: true
+            label: qsTr("System stats refresh")
+            subtext: qsTr("CPU, memory and GPU update interval (seconds)")
+            reset: ({ node: GlobalConfig.dashboard, setting: "resourceUpdateInterval" })
+            value: GlobalConfig.dashboard.resourceUpdateInterval / 1000
+            from: 0.5
+            to: 10
+            stepSize: 0.5
+            onMoved: v => GlobalConfig.dashboard.resourceUpdateInterval = Math.round(v * 1000)
+        }
     }
 }

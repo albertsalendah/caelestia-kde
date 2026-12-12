@@ -14,6 +14,7 @@ Searcher {
     id: root
 
     readonly property string currentNamePath: `${Paths.state}/wallpaper/path.txt`
+    readonly property string screenPathsPath: `${Paths.state}/wallpaper/screens.json`
     readonly property string fallback: Quickshell.shellPath("assets/wallpaper.webp")
 
     property bool hasSkwd: false
@@ -22,6 +23,12 @@ Searcher {
     readonly property string current: previewing ? previewPath : actualCurrent
     property string previewPath
     property string actualCurrent
+    // One picture per output, stored as `{ "<screen name>": "<path>" }`. Only consulted
+    // when the per-screen setting is on; without an entry a screen keeps the global one.
+    property var screenPaths: ({})
+    // Scaling picked for each output's own picture. -1 (absent) means the shared setting.
+    readonly property string screenFillModesPath: `${Paths.state}/wallpaper/screen-fill-modes.json`
+    property var screenFillModes: ({})
     property var videoThumbs: ({})
     property var videoThumbsPending: ({})
     property var videoThumbsHifi: ({})
@@ -115,6 +122,14 @@ Searcher {
         if (previewing && path !== actualCurrent)
             previewColoursState.hold();
         actualCurrent = path;
+
+        // With per-screen wallpapers this picture is only the fallback for screens without a
+        // pick, so picking one must not repaint the colour scheme of a picture nobody sees.
+        if (Config.background.perScreenWallpapers) {
+            Quickshell.execDetached(["sh", "-c", 'mkdir -p "$(dirname "$2")" && printf "%s" "$1" > "$2"', "--", path, root.currentNamePath]);
+            syncPlasmaWallpaper(path);
+            return;
+        }
         if (Images.isVideo(path)) {
             const thumb = thumbFor(path);
             const hifi = thumbHifi(path);
@@ -130,6 +145,60 @@ Searcher {
             Quickshell.execDetached(["caelestia", "wallpaper", "-f", path, ...Colours.smartArg]);
             syncPlasmaWallpaper(path);
         }
+    }
+
+    // What a given output should paint: its own picture when the per-screen setting is on
+    // and it has one, the shared one otherwise.
+    function forScreen(screenName: string): string {
+        if (!Config.background.perScreenWallpapers || !screenName)
+            return "";
+        return root.screenPaths[screenName] || "";
+    }
+
+    function hasScreenWallpaper(screenName: string): bool {
+        return Config.background.perScreenWallpapers && screenName !== "" && Boolean(root.screenPaths[screenName]);
+    }
+
+    function setScreenWallpaper(screenName: string, path: string): void {
+        if (!screenName)
+            return;
+
+        const next = Object.assign({}, root.screenPaths);
+        if (path === "")
+            delete next[screenName];
+        else
+            next[screenName] = path;
+
+        root.screenPaths = next;
+        Quickshell.execDetached(["sh", "-c", 'mkdir -p "$(dirname "$2")" && printf "%s" "$1" > "$2"', "--", JSON.stringify(next), root.screenPathsPath]);
+    }
+
+    function fillModeFor(screenName: string): int {
+        if (!screenName || !Config.background.perScreenWallpapers)
+            return -1;
+        const mode = root.screenFillModes[screenName];
+        return mode === undefined ? -1 : mode;
+    }
+
+    function setScreenFillMode(screenName: string, mode: int): void {
+        if (!screenName)
+            return;
+
+        const next = Object.assign({}, root.screenFillModes);
+        if (mode < 0)
+            delete next[screenName];
+        else
+            next[screenName] = mode;
+
+        root.screenFillModes = next;
+        Quickshell.execDetached(["sh", "-c", 'mkdir -p "$(dirname "$2")" && printf "%s" "$1" > "$2"', "--", JSON.stringify(next), root.screenFillModesPath]);
+    }
+
+    function clearScreenWallpapers(): void {
+        root.screenPaths = ({});
+        root.screenFillModes = ({});
+        Quickshell.execDetached(["sh", "-c", 'mkdir -p "$(dirname "$2")" && printf "%s" "$1" > "$2"', "--", "{}", root.screenPathsPath]);
+        Quickshell.execDetached(["sh", "-c", 'mkdir -p "$(dirname "$2")" && printf "%s" "$1" > "$2"', "--", "{}", root.screenFillModesPath]);
     }
 
     function syncPlasmaWallpaper(imagePath: string): void {
@@ -174,14 +243,14 @@ Searcher {
 
     function getThumbnailPath(path: string): string {
         if (Images.isVideo(path)) {
-            return `${Paths.cache}/wallpapers/${CUtils.sha256(path)}/first_frame.png`;
+            return `${Paths.cache}/wallpapers/${Qt.md5(path)}/first_frame.png`;
         }
         return path;
     }
 
     function getThumbnailHifiPath(path: string): string {
         if (Images.isVideo(path)) {
-            return `${Paths.cache}/wallpapers/${CUtils.sha256(path)}/first_frame_hifi.png`;
+            return `${Paths.cache}/wallpapers/${Qt.md5(path)}/first_frame_hifi.png`;
         }
         return path;
     }
@@ -349,6 +418,46 @@ Searcher {
         }
 
         target: "wallpaper"
+    }
+
+    FileView {
+        path: root.screenPathsPath
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            let parsed = {};
+            try {
+                const data = JSON.parse(text() || "{}");
+                if (data && typeof data === "object" && !Array.isArray(data))
+                    parsed = data;
+            } catch (e) {
+                parsed = {};
+            }
+            root.screenPaths = parsed;
+        }
+        onLoadFailed: root.screenPaths = ({})
+    }
+
+    FileView {
+        path: root.screenFillModesPath
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+
+        onLoaded: {
+            let parsed = {};
+            try {
+                const data = JSON.parse(text() || "{}");
+                if (data && typeof data === "object" && !Array.isArray(data))
+                    parsed = data;
+            } catch (e) {
+                parsed = {};
+            }
+            root.screenFillModes = parsed;
+        }
+
+        onLoadFailed: root.screenFillModes = ({})
     }
 
     FileView {

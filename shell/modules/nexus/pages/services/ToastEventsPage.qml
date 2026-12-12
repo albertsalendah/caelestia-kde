@@ -6,7 +6,7 @@ import qs.modules.nexus.common
 PageBase {
     id: root
 
-    title: qsTr("Toast Events")
+    title: qsTr("System toast events")
     isSubPage: true
 
     ColumnLayout {

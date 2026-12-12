@@ -49,7 +49,7 @@ Item {
     // being scaled: it is either text, which is rendered at the size its font asks for,
     // or a bitmap, which is asked for at the size it is drawn at. A glyph stretched by
     // a transform is a resampled copy of whatever size it was drawn at.
-    readonly property real iconScale: 1.2 * root.barScale
+    readonly property real iconScale: (root.insidePopout ? 1.45 : 1.2) * root.barScale
     readonly property bool dragging: dragGesture.active
     readonly property bool hovered: area.containsMouse && (root.insidePopout || !(root.popouts?.blocksHoverNames ?? false))
     readonly property Item glyph: glyphLoader.item

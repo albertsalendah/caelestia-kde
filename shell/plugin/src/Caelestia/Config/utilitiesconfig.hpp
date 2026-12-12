@@ -106,6 +106,7 @@ class UtilitiesConfig : public settings::ObjectNode {
         }))
     CONFIG_PROPERTY(bool, quickTogglesCustomOrder, false)
     CONFIG_PROPERTY(int, quickTogglesPerPage, 6)
+    CONFIG_GLOBAL_PROPERTY(QString, clipboardTarget, u"bar"_s)
 };
 
 } // namespace caelestia::config

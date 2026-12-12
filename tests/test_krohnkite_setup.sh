@@ -47,7 +47,8 @@ download_helpers() {
     eval "$(extract_function "$SETUP_SCRIPT" verify_kwinscript)"
     eval "$(extract_function "$SETUP_SCRIPT" release_tag_of_url)"
     eval "$(extract_function "$SETUP_SCRIPT" download_kwinscript)"
-    eval "$(grep -E '^KROHNKITE_(PINNED_VERSION|SHA256)=' "$SETUP_SCRIPT")"
+    eval "$(extract_function "$SETUP_SCRIPT" install_release_url)"
+    eval "$(grep -E '^KROHNKITE_(PINNED_VERSION|PINNED_ASSET|PINNED_URL|SHA256)=' "$SETUP_SCRIPT")"
 }
 
 # curl is the only thing that talks to Codeberg, and it writes to the path it is given: the
@@ -68,6 +69,53 @@ stub_release_curl() {
             *) cp "$KROHN_ASSET" "$dest" ;;
         esac
     }
+}
+
+# A new upstream release publishes no checksum, so it cannot be installed: the pinned one is
+# downloaded instead, rather than every install failing until the pin is bumped.
+test_a_release_newer_than_the_pin_falls_back_to_the_pinned_one() {
+    local out newest
+    newest="https://codeberg.org/anametologin/Krohnkite/releases/download/9.9.9/krohnkite-9.9.9.kwinscript"
+
+    out="$(
+        download_helpers
+        fetch_download_url() { printf '%s\n' "$newest"; }
+        printf '%s\n' "$KROHNKITE_PINNED_URL"
+        install_release_url
+    )"
+
+    assert_eq "$(printf '%s\n' "$out" | head -n1)" "$(printf '%s\n' "$out" | tail -n1)" \
+        "the pinned release is what an install downloads"
+    assert_contains "$out" "/0.9.11.0/" "from the release it was pinned from"
+    assert_contains "$out" "krohnkite-0.9.11.0_e345c9a.kwinscript" \
+        "and the asset whose hash is in the script"
+}
+
+test_the_pinned_release_is_downloaded_when_it_is_the_newest() {
+    local out newest
+    newest="https://codeberg.org/anametologin/Krohnkite/releases/download/0.9.11.0/krohnkite-0.9.11.0_e345c9a.kwinscript"
+
+    out="$(
+        download_helpers
+        fetch_download_url() { printf '%s\n' "$newest"; }
+        install_release_url
+    )"
+
+    assert_eq "$newest" "$out" "the newest release is used as it comes when it is the pinned one"
+}
+
+test_the_newest_release_is_downloaded_when_the_user_asks_for_it() {
+    local out newest
+    newest="https://codeberg.org/anametologin/Krohnkite/releases/download/9.9.9/krohnkite-9.9.9.kwinscript"
+
+    out="$(
+        download_helpers
+        fetch_download_url() { printf '%s\n' "$newest"; }
+        CAELESTIA_ALLOW_UNVERIFIED_DOWNLOAD=1
+        install_release_url
+    )"
+
+    assert_eq "$newest" "$out" "asking for unverified downloads still gets the newest release"
 }
 
 test_download_refuses_an_asset_that_does_not_match_its_checksum() {

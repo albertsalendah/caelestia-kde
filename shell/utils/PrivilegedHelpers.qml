@@ -61,7 +61,7 @@ Singleton {
         '    owner="$(/usr/bin/stat -c %u "$path" 2>/dev/null)" || continue',
         '    mode="$(/usr/bin/stat -c %a "$path" 2>/dev/null)" || continue',
         '    [[ "$owner" == 0 && "$mode" =~ ^[0-7]+$ ]] || continue',
-        '    (( 8#$mode & 8#022 )) -eq 0 || continue',
+        '    (( (8#$mode & 8#022) == 0 )) || continue',
         '    printf "%s=%s\\n" "$name" "$path"',
         'done'
     ].join("\n")

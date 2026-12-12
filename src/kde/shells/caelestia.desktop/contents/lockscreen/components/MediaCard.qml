@@ -9,6 +9,10 @@ Rectangle {
 
     property var mediaInfo: ({})  // renamed from mediaInfo (review)
     readonly property bool hasMedia: Boolean(mediaInfo && mediaInfo.title)
+    readonly property string artUrl: {
+        const url = hasMedia ? (mediaInfo.artUrl || "") : "";
+        return /^https?:\/\//i.test(url) ? "" : url;
+    }
     property real centerScale: 1.0
 
     property color clSurface: "#0a0f0f"
@@ -39,7 +43,7 @@ Rectangle {
 
         Image {
             anchors.fill: parent
-            source: root.hasMedia ? (root.mediaInfo.artUrl || "") : ""
+            source: root.artUrl
             fillMode: Image.PreserveAspectCrop
             visible: status === Image.Ready
         }

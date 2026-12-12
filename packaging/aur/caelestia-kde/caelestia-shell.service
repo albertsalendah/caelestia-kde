@@ -23,6 +23,10 @@ RestartSec=5s
 TimeoutStopSec=5s
 Slice=session.slice
 Nice=-5
+# Transparent hugepages in "always" mode round the shell's many thread stacks and
+# allocation pools up to 2MB pages: about 275MB more RSS. Needs systemd 260+;
+# older versions warn about the unknown key and ignore it.
+MemoryTHP=madvise
 
 [Install]
 WantedBy=graphical-session.target

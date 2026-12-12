@@ -25,6 +25,7 @@ Item {
     // m11 = horizontal scale, m22 = vertical scale, applied around the center of the target
     property matrix4x4 deformMatrix
     property real radius: (target && target["radius"] !== undefined) ? target["radius"] : Surface.panelRounding
+    property real invertedRadius: 0
     property real animScale: 1 - offsetScale
     property real sTop: (vAnchor === "top" ? blurOffsetBottom : blurOffsetTop) * animScale
     property real sBottom: (vAnchor === "top" ? blurOffsetTop : blurOffsetBottom) * animScale
@@ -48,12 +49,17 @@ Item {
     property real dm22: (useMasks && deformMatrix.m22 > 0) ? deformMatrix.m22 : 1
     property real deformOffsetX: useMasks ? (tW / 2) * (1 - tScale * dm11) : (tW / 2) * (1 - tScale)
     property real deformOffsetY: useMasks ? (tH / 2) * (1 - tScale * dm22) : (tH / 2) * (1 - tScale)
-    property real bX: useMasks ? tX + deformOffsetX + sLeft * dm11 : 0
-    property real bY: useMasks ? tY + deformOffsetY + sTop * dm22 : 0
-    property real bW: (isActive && useMasks) ? Math.max(0, tW * tScale * dm11 - sLeft * dm11 - sRight * dm11) : 0
-    property real bH: (isActive && useMasks) ? Math.max(0, tH * tScale * dm22 - sTop * dm22 - sBottom * dm22) : 0
-    property real r: (isActive && useMasks) ? Math.min(bW / 2, Math.min(bH / 2, root.radius * animScale * tScale)) : 0
+    property real rawBX: useMasks ? tX + deformOffsetX + sLeft * dm11 : 0
+    property real rawBY: useMasks ? tY + deformOffsetY + sTop * dm22 : 0
+    property real rawBW: (isActive && useMasks) ? Math.max(0, tW * tScale * dm11 - sLeft * dm11 - sRight * dm11) : 0
+    property real rawBH: (isActive && useMasks) ? Math.max(0, tH * tScale * dm22 - sTop * dm22 - sBottom * dm22) : 0
+    property real bX: (isActive && useMasks) ? Math.floor(rawBX) : 0
+    property real bY: (isActive && useMasks) ? Math.floor(rawBY) : 0
+    property real bW: (isActive && useMasks && rawBW > 0) ? Math.max(0, Math.ceil(rawBX + rawBW) - bX) : 0
+    property real bH: (isActive && useMasks && rawBH > 0) ? Math.max(0, Math.ceil(rawBY + rawBH) - bY) : 0
+    property real r: (isActive && useMasks) ? Math.min(bW / 2, Math.min(bH / 2, root.radius * tScale)) : 0
     property bool isIsland: (target && target["isIsland"] !== undefined) ? target["isIsland"] : false
+    property real ir: (isActive && useMasks && !isIsland && root.invertedRadius > 0) ? Math.min(bW / 2, Math.min(bH / 2, root.invertedRadius * tScale)) : 0
     property real rTop: (!isIsland && (vAnchor === "top" || vAnchor === "both")) ? 0 : r
     property real rBottom: (!isIsland && (vAnchor === "bottom" || vAnchor === "both")) ? 0 : r
     property real rLeft: (!isIsland && (hAnchor === "left" || hAnchor === "both")) ? 0 : r

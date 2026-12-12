@@ -7,8 +7,23 @@ source "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+DEFAULT_REV="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+OTHER_REV="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+# Runs its command with no controlling terminal, which is how the shell starts an update:
+# a prompt has nobody to answer it, so the run makes the non-interactive choice instead of
+# waiting for an answer nothing will type.
+without_tty() {
+    python3 -c 'import os, sys
+os.setsid()
+os.execvp(sys.argv[1], sys.argv[1:])' "$@"
+}
+
+# Builds a bundle holding the real update.sh and stub steps. Step 08 records the revision
+# it installs, as the real one does, so the restart decision sees the state a real run
+# leaves behind.
 make_update_bundle() {
-    local root="$1" log="$2" failing="${3:-}"
+    local root="$1" log="$2" failing="${3:-}" recorded="${4:-$DEFAULT_REV}"
     mkdir -p "$root/scripts/lib" "$root/shell/scripts"
     cp "$REPO_ROOT/update.sh" "$root/update.sh"
     cp "$REPO_ROOT/scripts/lib/log.sh" "$REPO_ROOT/scripts/lib/privileges.sh" \
@@ -17,11 +32,18 @@ make_update_bundle() {
         "$root/scripts/lib/"
 
     for step in 03-deploy-configs.sh 08-build-shell.sh 09-system-tweaks.sh; do
-        printf '#!/bin/bash\nprintf '\''%%s\\n'\'' '\''%s'\'' >> '\''%s'\''\n' \
-            "${step%.sh}" "$log" > "$root/scripts/$step"
-        if [[ "$step" == "$failing" ]]; then
-            printf 'exit 7\n' >> "$root/scripts/$step"
-        fi
+        {
+            printf '#!/bin/bash\n'
+            printf 'printf '\''%%s\\n'\'' '\''%s'\'' >> '\''%s'\''\n' "${step%.sh}" "$log"
+            if [[ "$step" == "08-build-shell.sh" ]]; then
+                printf 'mkdir -p "$HOME/.config/quickshell/caelestia"\n'
+                printf 'printf '\''%%s\\n'\'' '\''%s'\'' > "$HOME/.config/quickshell/caelestia/.current_commit"\n' \
+                    "$recorded"
+            fi
+            if [[ "$step" == "$failing" ]]; then
+                printf 'exit 7\n'
+            fi
+        } > "$root/scripts/$step"
         chmod +x "$root/scripts/$step"
     done
 
@@ -33,31 +55,50 @@ EOF
     chmod +x "$root/shell/scripts/restart_shell.sh"
 }
 
-test_update_runs_twice_in_an_isolated_home() {
-    local root home bin log calls status expected
-    root="$(new_tmpdir)"
+# A home carrying a recorded revision, so the update has something to compare the one its
+# build installs against.
+make_update_home() {
+    local root="$1" recorded="${2:-$DEFAULT_REV}" home
     home="$root/home"
-    bin="$root/bin"
-    log="$root/steps.log"
-    mkdir -p "$home" "$bin" "$home/.runtime"
-    make_update_bundle "$root" "$log"
+    mkdir -p "$home/.runtime" "$home/.config/quickshell/caelestia" "$home/.local/state/caelestia"
+    printf '%s\n' "$recorded" > "$home/.config/quickshell/caelestia/.current_commit"
 
+    printf '%s\n' "$home"
+}
+
+# Runs the bundle the way the shell does: no terminal, and the tools it probes stubbed.
+# $4 replaces what `git` does; the default says nothing and succeeds, which is not a
+# history that a checkout without a repository can compare against.
+run_update() {
+    local root="$1" home="$2" log_name="${3:-update.log}" git_body="${4:-exit 0}" command
+
+    mkdir -p "$root/bin"
     for command in git cmake make caelestia; do
-        stub_bin "$bin" "$command" 'exit 0'
+        stub_bin "$root/bin" "$command" "$git_body"
     done
 
-    status="$(
-        HOME="$home" XDG_STATE_HOME="$home/.local/state" XDG_RUNTIME_DIR="$home/.runtime" \
-            PATH="$bin:$PATH" bash "$root/update.sh" > "$root/first.log" 2>&1
-        printf '%s\n' "$?"
-    )"
+    without_tty env HOME="$home" XDG_CONFIG_HOME="$home/.config" \
+        XDG_STATE_HOME="$home/.local/state" \
+        XDG_RUNTIME_DIR="$home/.runtime" \
+        PATH="$root/bin:$PATH" bash "$root/update.sh" > "$root/$log_name" 2>&1
+    printf '%s\n' "$?"
+}
+
+record_of() {
+    cat "$1/.local/state/caelestia/last-update" 2>/dev/null
+}
+
+test_update_runs_twice_in_an_isolated_home() {
+    local root home log calls status expected
+    root="$(new_tmpdir)"
+    make_update_bundle "$root" "$root/steps.log"
+    home="$(make_update_home "$root")"
+    log="$root/steps.log"
+
+    status="$(run_update "$root" "$home" first.log)"
     assert_status 0 "$status" "the first isolated update should succeed"
 
-    status="$(
-        HOME="$home" XDG_STATE_HOME="$home/.local/state" XDG_RUNTIME_DIR="$home/.runtime" \
-            PATH="$bin:$PATH" bash "$root/update.sh" > "$root/second.log" 2>&1
-        printf '%s\n' "$?"
-    )"
+    status="$(run_update "$root" "$home" second.log)"
     assert_status 0 "$status" "the repeated isolated update should succeed"
 
     calls="$(cat "$log")"
@@ -66,23 +107,58 @@ test_update_runs_twice_in_an_isolated_home() {
     assert_file_exists "$home/.local/state/caelestia/scheme.json"
 }
 
+test_a_finished_update_is_recorded_where_the_shell_reads_it() {
+    local root home status record
+    root="$(new_tmpdir)"
+    make_update_bundle "$root" "$root/steps.log"
+    home="$(make_update_home "$root")"
+
+    status="$(run_update "$root" "$home")"
+    assert_status 0 "$status" "the isolated update should succeed"
+
+    record="$(record_of "$home")"
+    assert_eq "ok|main|0|0" "$record" \
+        "a run that restarted the shell should leave the record caelestia-update writes"
+}
+
+test_a_failed_step_is_recorded_too() {
+    local root home status record
+    root="$(new_tmpdir)"
+    make_update_bundle "$root" "$root/steps.log" 08-build-shell.sh
+    home="$(make_update_home "$root")"
+
+    status="$(run_update "$root" "$home")"
+    assert_status 1 "$status" "a failed build should fail the update"
+
+    record="$(record_of "$home")"
+    assert_eq "failed|main|1|0" "$record" \
+        "a failed run should say so, not leave the page showing the update it never applied"
+}
+
+test_a_rebuilt_shell_is_left_for_the_next_login() {
+    local root home status record
+    root="$(new_tmpdir)"
+    make_update_bundle "$root" "$root/steps.log" "" "$OTHER_REV"
+    home="$(make_update_home "$root" "$DEFAULT_REV")"
+
+    status="$(run_update "$root" "$home" "" "exit 1")"
+    assert_status 0 "$status" "an update that rebuilt the shell should still succeed"
+
+    assert_file_missing "$home/.local/state/caelestia/scheme.json"
+    record="$(record_of "$home")"
+    assert_eq "ok|main|0|1" "$record" \
+        "the record should ask for a logout rather than claim a restarted shell"
+}
+
 test_each_update_step_failure_stops_before_the_next_step() {
-    local root home bin log failing next status calls
+    local root home log failing next status calls
     for failing in 03-deploy-configs.sh 08-build-shell.sh 09-system-tweaks.sh; do
         root="$(new_tmpdir)"
-        home="$root/home"
-        bin="$root/bin"
+        make_update_bundle "$root" "$root/steps.log" "$failing"
+        home="$(make_update_home "$root")"
         log="$root/steps.log"
-        mkdir -p "$home" "$bin" "$home/.runtime"
-        make_update_bundle "$root" "$log" "$failing"
 
-        for command in git cmake make caelestia; do
-            stub_bin "$bin" "$command" 'exit 0'
-        done
-
-        HOME="$home" XDG_STATE_HOME="$home/.local/state" XDG_RUNTIME_DIR="$home/.runtime" \
-            PATH="$bin:$PATH" bash "$root/update.sh" > "$root/update.log" 2>&1
-        status=$?
+        status="$(run_update "$root" "$home")"
         if [[ "$failing" == "09-system-tweaks.sh" ]]; then
             assert_status 0 "$status" "$failing is intentionally non-fatal"
         else

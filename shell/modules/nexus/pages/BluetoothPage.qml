@@ -50,7 +50,7 @@ PageBase {
             placeholderText: root.btEnabled ? qsTr("No saved devices") : qsTr("Bluetooth disabled")
 
             model: ScriptModel {
-                values: Bluetooth.devices.values.filter(d => d.bonded).sort((a, b) => (b.connected - a.connected) || a.name.localeCompare(b.name)) // qmllint disable unresolved-type
+                values: Bluetooth.devices.values.filter(d => d.paired || (d.connected && !d.pairing)).sort((a, b) => (b.connected - a.connected) || (Number(!a.deviceName) - Number(!b.deviceName)) || a.name.localeCompare(b.name)) // qmllint disable unresolved-type
             }
 
             delegate: StyledRect {

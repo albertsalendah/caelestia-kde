@@ -46,7 +46,7 @@ DesktopWidget {
 
             StyledText {
                 Layout.fillWidth: true
-                text: Time.format(root.width > 380 ? "dddd, MMMM d" : "ddd, MMM d")
+                text: Time.format(root.width > 380 ? Time.longDateFormat : Time.shortDateFormat)
                 color: Colours.palette.m3onSurfaceVariant
                 font: Tokens.font.body.medium
                 elide: Text.ElideRight

@@ -89,6 +89,7 @@ Usage: caelestia <command> [args...]
 
 Commands
   shell [OPTS] [MESSAGE...]    start the shell, or message the running one
+  safe-mode <on|off>           restart with plugins disabled, or restore them
   install                      set up this user's half of the shell
   update [REF]                 update the shell and re-apply the configuration
   login-screen                 configure the login screen for the display manager in use
@@ -392,6 +393,25 @@ cmd_version() {
     printf 'caelestia %s\n' "${version:-unknown}"
 }
 
+cmd_safe_mode() {
+    if [[ $# -ne 1 ]]; then
+        printf 'Usage: caelestia safe-mode <on|off>\n' >&2
+        return 2
+    fi
+    case "$1" in
+        on) systemctl --user set-environment CAELESTIA_SAFE_MODE=1 ;;
+        off) systemctl --user unset-environment CAELESTIA_SAFE_MODE ;;
+        *) printf 'Usage: caelestia safe-mode <on|off>\n' >&2; return 2 ;;
+    esac
+    systemctl --user reset-failed caelestia-shell.service
+    systemctl --user restart caelestia-shell.service
+    if [[ "$1" == on ]]; then
+        printf 'Plugin safe mode enabled for this session. Run caelestia safe-mode off to restore normal loading.\n'
+    else
+        printf 'Plugin safe mode disabled.\n'
+    fi
+}
+
 main() {
     local command="${1:-}"
     if [[ -z "$command" ]]; then
@@ -403,6 +423,9 @@ main() {
     case "$command" in
         shell)
             cmd_shell "$@"
+            ;;
+        safe-mode)
+            cmd_safe_mode "$@"
             ;;
         install)
             cmd_install "$@"

@@ -228,14 +228,18 @@ class InstallStepSafetyTests(unittest.TestCase):
         script = (ROOT / "update.sh").read_text(encoding="utf-8")
 
         start_at = script.find('"$SHELL_IPC" start')
-        wait_at = script.find("wait_for_nonempty_file")
+        wait_at = script.find('wait_for_shell_start "$SCHEME_FILE"')
 
         self.assertNotEqual(start_at, -1, "update.sh should still start the shell through the IPC wrapper")
-        self.assertNotEqual(wait_at, -1, "update.sh should wait for the restarted shell to persist the scheme")
+        self.assertNotEqual(
+            wait_at,
+            -1,
+            "update.sh should wait for the restarted shell to come back before it reports success",
+        )
         self.assertLess(
             start_at,
             wait_at,
-            "the scheme.json wait must run after the shell is restarted, not before",
+            "the wait for the restarted shell must run after the restart, not before",
         )
 
     def test_the_tui_build_configures_from_a_clean_directory(self) -> None:

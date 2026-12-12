@@ -57,7 +57,7 @@ function sameRows(a, b) {
     if (left.length !== right.length)
         return false;
     for (var i = 0; i < left.length; i++) {
-        if (left[i].id !== right[i].id || left[i].enabled !== right[i].enabled || left[i].zone !== right[i].zone)
+        if (left[i].id !== right[i].id || left[i].enabled !== right[i].enabled || left[i].zone !== right[i].zone || Boolean(left[i].inStatusPill) !== Boolean(right[i].inStatusPill))
             return false;
     }
     return true;
@@ -179,7 +179,7 @@ function plan(request) {
         if (place === TRAY)
             return {
                 rows: withoutRow(rows, id),
-                trayState: request.compact ? "collapsed" : "hidden",
+                trayState: "collapsed",
                 trayKey: request.trayKey
             };
         if (place === OFF)
@@ -244,15 +244,21 @@ function plan(request) {
             enabled: true,
             zone: row.zone || declaredZone
         }, widgets, anchorOf(id)) : rows;
-        if (beforeId)
+        if (beforeId) {
+            var nextRow = {
+                id: id,
+                enabled: true,
+                zone: zone || BAR_ZONE
+            };
+            if (request.inStatusPill !== undefined)
+                nextRow.inStatusPill = request.inStatusPill;
+            else if (row && row.inStatusPill !== undefined)
+                nextRow.inStatusPill = row.inStatusPill;
             return {
-                rows: movedBefore(withRow(switchedOn, id, {
-                    id: id,
-                    enabled: true,
-                    zone: zone || BAR_ZONE
-                }, widgets, anchorOf(id)), id, beforeId, widgets, zones, anchorOf),
+                rows: movedBefore(withRow(switchedOn, id, nextRow, widgets, anchorOf(id)), id, beforeId, widgets, zones, anchorOf),
                 iconEnabled: true
             };
+        }
         if (zone === undefined)
             return {
                 rows: switchedOn,
@@ -260,17 +266,20 @@ function plan(request) {
             };
         // Dropped on the bar: its own place in the list again when that is where it
         // already belongs, a row when it is being moved out of the box.
-        if (zone === declaredZone)
+        if (zone === declaredZone && request.inStatusPill === undefined)
             return {
                 rows: withoutRow(switchedOn, id),
                 iconEnabled: true
             };
+        var placedStatusRow = {
+            id: id,
+            enabled: true,
+            zone: zone
+        };
+        if (request.inStatusPill !== undefined)
+            placedStatusRow.inStatusPill = request.inStatusPill;
         return {
-            rows: withRow(switchedOn, id, {
-                id: id,
-                enabled: true,
-                zone: zone
-            }, widgets, anchorOf(id)),
+            rows: withRow(switchedOn, id, placedStatusRow, widgets, anchorOf(id)),
             iconEnabled: true
         };
     }
@@ -284,11 +293,16 @@ function plan(request) {
                 zone: row ? (row.zone || declaredZone) : declaredZone
             }, widgets, anchorOf(id))
         };
-    var placed = withRow(rows, id, {
+    var widgetRow = {
         id: id,
         enabled: true,
         zone: zone || (beforeId ? BAR_ZONE : (row ? (row.zone || declaredZone) : declaredZone))
-    }, widgets, anchorOf(id));
+    };
+    if (request.inStatusPill !== undefined)
+        widgetRow.inStatusPill = request.inStatusPill;
+    else if (row && row.inStatusPill !== undefined)
+        widgetRow.inStatusPill = row.inStatusPill;
+    var placed = withRow(rows, id, widgetRow, widgets, anchorOf(id));
     return {
         rows: beforeId ? movedBefore(placed, id, beforeId, widgets, zones, anchorOf) : placed
     };

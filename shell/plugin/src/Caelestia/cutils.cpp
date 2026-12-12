@@ -78,6 +78,7 @@ void CUtils::saveItem(QQuickItem* target, const QUrl& path, const QRect& rect, Q
     this->saveItem(target, path, rect, onSaved, QJSValue());
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): guards, grab and completion in one entry point
 void CUtils::saveItem(QQuickItem* target, const QUrl& path, const QRect& rect, QJSValue onSaved, QJSValue onFailed) {
     if (!target) {
         qCWarning(lcCUtils) << "saveItem: a target is required";
@@ -109,18 +110,13 @@ void CUtils::saveItem(QQuickItem* target, const QUrl& path, const QRect& rect, Q
         return;
     }
 
-    QObject::connect(grabResult.data(), &QQuickItemGrabResult::ready, this,
+    QObject::connect(
+        grabResult.data(), &QQuickItemGrabResult::ready, this,
         [grabResult, scaledRect, path, onSaved, onFailed, this]() {
-            const auto future = QtConcurrent::run([=]() {
-                QImage image = grabResult->image();
-
-                if (scaledRect.isValid()) {
-                    image = image.copy(scaledRect);
-                }
-
-                const QString file = path.toLocalFile();
+            const auto future = QtConcurrent::run([image = grabResult->image(), scaledRect, file = path.toLocalFile()] {
+                const auto scaled = scaledRect.isValid() ? image.copy(scaledRect) : image;
                 const QString parent = QFileInfo(file).absolutePath();
-                return QDir().mkpath(parent) && image.save(file);
+                return QDir().mkpath(parent) && scaled.save(file);
             });
 
             auto* watcher = new QFutureWatcher<bool>(this);
@@ -148,7 +144,8 @@ void CUtils::saveItem(QQuickItem* target, const QUrl& path, const QRect& rect, Q
                 watcher->deleteLater();
             });
             watcher->setFuture(future);
-        });
+        },
+        Qt::SingleShotConnection);
 }
 
 bool CUtils::copyFile(const QUrl& source, const QUrl& target, bool overwrite) {

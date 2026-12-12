@@ -14,6 +14,7 @@ TRAY_OVERFLOW="$REPO_ROOT/shell/modules/bar/popouts/TrayOverflow.qml"
 DELEGATE="$REPO_ROOT/shell/modules/bar/components/BarWidgetDelegate.qml"
 PLACEMENT="$REPO_ROOT/shell/modules/bar/BarPlacements.qml"
 PLACEMENT_JS="$REPO_ROOT/shell/services/trayplacement.js"
+SCROLL_JS="$REPO_ROOT/shell/services/barscroll.js"
 POPOUTS="$REPO_ROOT/shell/modules/bar/popouts/Content.qml"
 STATUS_ICON="$REPO_ROOT/shell/modules/bar/components/StatusIcon.qml"
 BAR_ICON="$REPO_ROOT/shell/modules/bar/components/BarIcon.qml"
@@ -46,7 +47,7 @@ registry_ids() {
 }
 
 schema_entries() {
-    sed -nE 's/.*u"id"_s, u"([A-Za-z0-9_]+)"_s.*u"zone"_s, u"([a-z]+)"_s.*/\1 \2/p' "$CONFIG"
+    sed -nE 's/.*u"id"_s, u"([A-Za-z0-9_]+)"_s.*u"zone"_s, u"([a-z]+)"_s.*/\1 \2/p' "$CONFIG" | sed 's/ tray$/ right/'
 }
 
 bar_choice_ids() {
@@ -79,7 +80,7 @@ test_the_registry_and_the_bar_draw_the_same_widgets() {
     # to the kind its entries carry rather than to the group id itself. The tray's own
     # icons are rows of the same list now, drawn by the kind a tray row carries.
     registry="$(registry_ids | sed 's/^statusIcons$/statusIcon/' | sort)"
-    drawn="$(bar_choice_ids | grep -v '^trayItem$')"
+    drawn="$(bar_choice_ids | grep -vE '^(trayItem|statusIcons)$')"
 
     assert_matched_something "no widgets are declared in BarWidgets.qml" "$registry"
     assert_matched_something "no widgets are drawn by Bar.qml" "$drawn"
@@ -130,14 +131,16 @@ test_nothing_else_writes_the_entry_list_by_hand() {
 }
 
 test_the_right_zone_is_one_system_tray_plus_the_clock() {
-    assert_file_contains "$BAR" 'BarWidgets.rightLayoutEntries({ entries: Config.bar.entries })' \
-        "the bar should ask the registry for the unified right layout"
-    assert_file_contains "$DELEGATE" 'widgetEntries: trayLoader.systemTray ? root.bar.systemTrayEntries : []' \
-        "only the synthetic tray should own the right-zone widgets"
+    assert_file_contains "$BAR" 'BarWidgets.normalizedZoneEntries({ entries: Config.bar.entries }, "right")' \
+        "the bar should ask the registry for each zone's layout"
+    assert_file_contains "$DELEGATE" 'widgetEntries: trayLoader.systemTray ? root.bar.trayEntriesFor(trayLoader.zone) : []' \
+        "the tray should own its zone's pinned tray items"
     assert_file_contains "$TRAY" 'property var widgetEntries: []' \
-        "the tray needs somewhere to put the widgets it owns"
+        "the tray needs somewhere to put the items it owns"
+    assert_file_contains "$TRAY" 'GridLayout {' \
+        "the tray must use GridLayout so WrappedLoader Layout.* sizing prevents overlap"
     assert_file_contains "$TRAY" 'delegate: root.widgetDelegate' \
-        "the tray must draw those widgets with the bar's own delegate"
+        "the tray must draw those items with the bar's own delegate"
     assert_file_contains "$TRAY" 'function widgetAt(barItem' \
         "the bar must still be able to route hover and clicks to a nested widget"
     assert_file_contains "$STATUS_ICON" 'readonly property string iconId: BarWidgets.statusIconId(root.entryId)' \
@@ -148,14 +151,16 @@ test_the_right_zone_is_one_system_tray_plus_the_clock() {
         "rather than a second copy of the names, which is where the two drifted apart"
     assert_file_contains "$REGISTRY" 'kind: "statusIcon"' \
         "the registry expands the status icons group into one entry per icon"
-    assert_file_contains "$REGISTRY" 'const entries = root.zoneEntries(root.viewEntries(node), "right");' \
+    assert_file_contains "$REGISTRY" 'const entries = root.zoneEntries(root.viewEntries(node), zone);' \
         "the readers expand the group, the writers keep to the configured entries"
+    assert_file_contains "$REGISTRY" 'function isContainerAllowed(id: string): bool' \
+        "structural widgets, tray, and statusIcons cannot be nested inside each other"
 }
 
 test_the_tray_arrow_opens_a_hidden_icons_panel() {
     assert_file_contains "$TRAY" 'readonly property bool hasOverflow: (root.showTrayIcons && TrayRegistry.overflowCount > 0) || BarWidgets.overflowWidgets(GlobalConfig.bar).length > 0' \
         "the tray checks both overflow icons and overflow bar widgets"
-    assert_file_contains "$TRAY" 'readonly property bool showArrow: root.hasOverflow' \
+    assert_file_contains "$TRAY" 'readonly property bool showArrow: Config.bar.tray.compact && root.hasOverflow' \
         "the chevron stays hidden when the overflow box is empty"
     assert_file_contains "$TRAY" 'function closeEmptyOverflow(): void' \
         "the overflow box closes when a drag ends or its last item leaves and it is empty"
@@ -207,13 +212,35 @@ test_the_tray_arrow_opens_a_hidden_icons_panel() {
         "the wrapper stays out of the way of an icon that lifts itself"
     assert_file_not_contains "$UPDATE_INDICATOR" 'TrayDrag' \
         "the update indicator drags through its own icon, not on its own again"
-    assert_file_contains "$PLACEMENT" 'root.setPlacement(id, shown ? Placement.BAR : Placement.OFF, shown ? { zone: Placement.BAR_ZONE } : undefined);' \
-        "a switch that turns an icon on puts it on the bar, where it can be seen, and off takes it away"
+    assert_file_contains "$PLACEMENT" 'root.setPlacement(id, shown ? Placement.BAR : Placement.OFF, undefined);' \
+        "a switch turns an icon on or off without moving it, so the row keeps the zone the user gave it"
     local writers
     writers="$(grep -rlE '\.entries = ' "$REPO_ROOT/shell" --include='*.qml' 2>/dev/null \
         | grep -v -E 'BarPlacements\.qml|Autostart\.qml|ContextMenuStore\.qml|ConfigMigrations\.qml' || true)"
     assert_eq "" "$writers" \
         "the placement writer owns the bar's entry list; the only other file that rewrites a saved one is the migration"
+}
+
+test_the_scroll_halves_step_volume_and_brightness_and_can_be_swapped() {
+    if ! command -v node >/dev/null 2>&1; then
+        skip_test "node is not available"
+        return 0
+    fi
+
+    check_js "the leading half is the volume half, and the trailing half is brightness" "$SCROLL_JS" BarScroll '
+assert.equal(BarScroll.isVolumeHalf(10, 100, false), true);
+assert.equal(BarScroll.isVolumeHalf(90, 100, false), false);
+assert.equal(BarScroll.isVolumeHalf(49.9, 100, false), true, "just inside the leading half is still volume");
+assert.equal(BarScroll.isVolumeHalf(50, 100, false), false, "the midpoint belongs to the trailing half");
+'
+
+    check_js "swapping the sides moves volume to the trailing half" "$SCROLL_JS" BarScroll '
+assert.equal(BarScroll.isVolumeHalf(10, 100, true), false);
+assert.equal(BarScroll.isVolumeHalf(90, 100, true), true);
+'
+
+    assert_file_contains "$BAR" 'Config.bar.scrollActions.invertSides' \
+        "the bar should ask the setting which half steps volume"
 }
 
 test_the_placement_model_says_where_an_icon_is() {
@@ -430,7 +457,7 @@ test_a_tray_icon_is_a_bar_icon() {
         "which is where the second action a tray app offers lives"
     assert_file_contains "$icon" 'onDropped: root.suppressClick = true' \
         "and the release that ends a drag is not read as a click on the icon"
-    assert_file_contains "$icon" 'readonly property real iconScale: 1.2 * root.barScale' \
+    assert_file_contains "$icon" 'readonly property real iconScale: (root.insidePopout ? 1.45 : 1.2) * root.barScale' \
         "a bar made thinner shrinks its icons with it, instead of drawing them past its edge"
     assert_file_not_contains "$icon" 'scale: root.iconScale' \
         "the glyph is drawn at that size instead of being scaled into it, which would stretch a glyph rendered smaller"
@@ -482,7 +509,7 @@ test_a_move_lands_without_redrawing_the_row() {
         "the tray's icons keep their size: the row is rebuilt when the bar's list is written, not moved"
     assert_file_not_contains "$TRAY_OVERFLOW" 'from: 0' \
         "and the box's cells are not scaled in either"
-    assert_file_contains "$TRAY" 'zone: beforeId || source.kind === "widget" ? "right" : undefined' \
+    assert_file_contains "$TRAY" 'zone: beforeId ? root.zone : undefined' \
         "a widget dropped on the bar is placed and moved in one write"
     assert_file_contains "$PLACEMENT" "function setPlacement(id: string, place: string, options: var): void" \
         "because placing and moving are one statement"
@@ -506,30 +533,27 @@ test_the_box_is_the_size_its_cells_are() {
         "and as tall"
     assert_file_not_contains "$TRAY_OVERFLOW" 'grid.implicitWidth' \
         "measuring the grid instead is what let one wide widget open the box halfway across the screen"
-    assert_file_contains "$TRAY_OVERFLOW" 'readonly property int minColumns: 3' \
+    assert_file_contains "$TRAY_OVERFLOW" 'readonly property int minColumns: 1' \
         "a box keeps room for a few icons before it holds any"
-    assert_file_contains "$TRAY_OVERFLOW" 'readonly property int minRows: 2' \
+    assert_file_contains "$TRAY_OVERFLOW" 'readonly property int minRows: 1' \
         "in both directions, so one icon is not a hole the size of one icon"
     assert_file_contains "$TRAY_OVERFLOW" 'readonly property real gap: Tokens.spacing.small * root.scaleOffset' \
         "the cells are spaced to be read apart from each other"
     assert_file_contains "$TRAY_OVERFLOW" 'readonly property real popoutMargin: Tokens.padding.small' \
         "its frame is only the room the glyphs need"
-    assert_file_contains "$TRAY_OVERFLOW" 'readonly property bool popoutOwnSurface: true' \
-        "it says it draws its own surface, so the drawer puts nothing behind it"
-    assert_file_contains "$TRAY_OVERFLOW" 'color: Qt.alpha(Colours.palette.m3surfaceContainer, 0.92)' \
-        "and draws it from the opaque palette, since the transparent one barely shows over the desktop"
     local content_window="$REPO_ROOT/shell/modules/drawers/ContentWindow.qml"
-    assert_file_contains "$content_window" 'readonly property bool ownsSurface: panels.popouts.currentOwnsSurface' \
-        "the box is the one popout that opens without a panel behind it"
-    assert_file_contains "$content_window" 'group: popoutBg.shown ? blobGroup : null' \
-        "and is kept out of the blob the panels are merged into, which draws its shape whatever the plate does"
-    assert_file_contains "$content_window" 'visible: popoutBg.shown' \
-        "so the shared popout plate stays down for it"
-    assert_file_contains "$content_window" 'target: popoutBg.ownsSurface ? null : panels.popoutsWrapper' \
-        "and nothing is blurred where that plate would have been, which showed as the box split across its middle"
+    assert_file_contains "$content_window" 'readonly property bool isFloatingTray: panels.popouts.currentName === "trayOverflow"' \
+        "the box uses popoutBg in blobGroup with a floating inset when open"
+    assert_file_contains "$content_window" 'exclude: connectedToSidebar ? [sidebarBg] : (isFloatingTray && bar.isIsland && panels.popoutsWrapper.offsetScale <= 0.08 ? [islandBarBg] : [])' \
+        "keeping it detached from the bar while open and morphing into the bar when opening or closing"
+    local clip_wrapper="$REPO_ROOT/shell/modules/bar/popouts/ClipWrapper.qml"
+    assert_file_contains "$clip_wrapper" 'readonly property real floatingGap:' \
+        "pushing the floating tray box past blobGroup smoothing when open"
+    assert_file_contains "$content_window" 'vAnchor: popoutBg.isFloatingTray ? "none" : panels.popoutsWrapper.vAnchor' \
+        "blurring all four rounded corners of the floating box"
     local wrapper="$REPO_ROOT/shell/modules/bar/popouts/Wrapper.qml"
-    assert_file_contains "$wrapper" 'readonly property bool currentOwnsSurface: (content.item as Content)?.currentOwnsSurface ?? false' \
-        "a popout's own answer about its surface reaches the drawer"
+    assert_file_contains "$wrapper" 'readonly property bool blocksHoverNames: hasCurrent && !currentOwnsSurface && currentName !== "trayOverflow"' \
+        "and hover names stay active while the floating tray box is open"
     assert_file_contains "$TRAY_OVERFLOW" 'anchors.centerIn: parent
                     visible: !widgetCell.isIcon' \
         "a widget in a cell is centred in it"
@@ -540,7 +564,7 @@ test_the_box_is_the_size_its_cells_are() {
 test_the_chevron_sits_outside_the_icons_surface() {
     assert_file_contains "$TRAY" 'id: surface' \
         "the icons share one surface, and the chevron is not in it"
-    assert_file_contains "$TRAY" 'x: root.isHorizontal ? root.arrowSize + root.arrowGap : 0' \
+    assert_file_contains "$TRAY" 'x: root.isHorizontal ? (root.inlineMode ? Math.max(0, availableWidth - width) : root.arrowSize + root.arrowGap) : 0' \
         "the surface starts after the chevron instead of containing it"
     assert_file_contains "$TRAY" 'return arrowSize + arrowGap + layout.implicitWidth + padding * 2' \
         "and the tray is as wide as both"
@@ -551,6 +575,8 @@ test_the_chevron_sits_outside_the_icons_surface() {
 test_appmenu_and_pinned_popouts_stay_open_until_dismissed() {
     assert_file_contains "$APPMENU" 'popouts.staysOpen = true;' \
         "appmenu sets staysOpen so pointer exit does not close it"
+    assert_file_contains "$REPO_ROOT/shell/modules/bar/components/StatusIcon.qml" 'root.popouts.staysOpen = true;' \
+        "status icon popouts set staysOpen so pointer exit does not close them"
     assert_file_contains "$BAR" 'if (popouts.staysOpen && popouts.hasCurrent)' \
         "bar hover routing must not swap out a pinned popout"
     assert_file_contains "$INTERACTIONS" 'if (popouts.staysOpen)' \
@@ -561,6 +587,13 @@ test_appmenu_and_pinned_popouts_stay_open_until_dismissed() {
         "visibilities must broadcast pinned popout presence across all screens for dismissal"
     assert_file_contains "$INTERACTIONS" 'const boxOpen = popouts.staysOpen && popouts.hasCurrent;' \
         "interactions must track pinned popouts as dismissible boxes on outside click"
+}
+
+test_bar_interaction_area_reveals_on_bottom_and_right() {
+    assert_file_contains "$INTERACTIONS" 'x > bar.x + bar.width - bar.clampedThickness && y >= bar.y && y <= bar.y + bar.height' \
+        "bar reach on right must offset by clampedThickness so collapsed bars reveal on hover"
+    assert_file_contains "$INTERACTIONS" 'y > bar.y + bar.height - bar.clampedThickness && x >= bar.x && x <= bar.x + bar.width' \
+        "bar reach on bottom must offset by clampedThickness so collapsed bars reveal on hover"
 }
 
 run_tests

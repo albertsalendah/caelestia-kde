@@ -101,45 +101,6 @@ PageBase {
 
         SectionHeader {
             first: true
-            text: qsTr("Polling")
-        }
-
-        StepperRow {
-            first: true
-            label: qsTr("Media refresh")
-            subtext: qsTr("How often the media position updates (ms)")
-            reset: ({ node: GlobalConfig.dashboard, setting: "mediaUpdateInterval" })
-            value: GlobalConfig.dashboard.mediaUpdateInterval
-            from: 100
-            to: 2000
-            stepSize: 50
-            onMoved: v => GlobalConfig.dashboard.mediaUpdateInterval = v
-        }
-
-        StepperRow {
-            label: qsTr("System stats refresh")
-            subtext: qsTr("CPU, memory and GPU update interval (seconds)")
-            reset: ({ node: GlobalConfig.dashboard, setting: "resourceUpdateInterval" })
-            value: GlobalConfig.dashboard.resourceUpdateInterval / 1000
-            from: 0.5
-            to: 10
-            stepSize: 0.5
-            onMoved: v => GlobalConfig.dashboard.resourceUpdateInterval = Math.round(v * 1000)
-        }
-
-        StepperRow {
-            last: true
-            label: qsTr("Wi-Fi rescan")
-            subtext: qsTr("How often available networks are rescanned (seconds)")
-            reset: ({ node: GlobalConfig.nexus, setting: "networkRescanInterval" })
-            value: GlobalConfig.nexus.networkRescanInterval / 1000
-            from: 5
-            to: 120
-            stepSize: 5
-            onMoved: v => GlobalConfig.nexus.networkRescanInterval = Math.round(v * 1000)
-        }
-
-        SectionHeader {
             text: qsTr("Media & lyrics")
         }
 

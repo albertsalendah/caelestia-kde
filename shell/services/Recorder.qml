@@ -13,21 +13,31 @@ Singleton {
     readonly property alias running: props.running
     readonly property alias paused: props.paused
     readonly property alias elapsed: props.elapsed
-    readonly property bool probing: running || needsStart || needsStop || needsPause
+    readonly property bool probing: running || needsStart || needsStop || needsPause || _starting
+    // Claimed by UI that is showing the recorder state, so the probe can poll
+    // quickly while someone is watching it and slowly when nobody is.
+    property int refCount: 0
     property bool needsStart
     property list<string> startArgs
     property bool needsStop
     property bool needsPause
+    // A start can block on a region selection before the recorder exists, so
+    // keep the probe quick until it appears or the selection is abandoned.
+    property bool _starting: false
 
     function start(extraArgs = []): void {
         needsStart = true;
         startArgs = extraArgs;
+        _starting = true;
+        startGrace.restart();
         checkProc.running = true;
     }
 
     function startGif(): void {
         needsStart = true;
         startArgs = ["--gif"];
+        _starting = true;
+        startGrace.restart();
         checkProc.running = true;
     }
 
@@ -65,7 +75,7 @@ Singleton {
     Process {
         id: checkProc
 
-        command: ["sh", "-c", "pidof gpu-screen-recorder >/dev/null && f=\"$(cat $HOME/.local/state/caelestia/record/current_recording_path 2>/dev/null)\" && [ -n \"$f\" ] && test -f \"$f\""]
+        command: ["pidof", "gpu-screen-recorder"]
         onExited: code => { // qmllint disable signal-handler-parameters
             let isRunning = (code === 0);
 
@@ -74,12 +84,22 @@ Singleton {
                 props.paused = false;
             }
 
+            if (root._starting && isRunning) {
+                root._starting = false;
+                startGrace.stop();
+            }
+
             root._wasRunning = isRunning;
             props.running = isRunning;
 
             if (isRunning) {
                 if (root.needsStop) {
                     Launch.exec([root.recordBin, "--stop"]);
+                    props.running = false;
+                    props.paused = false;
+                    root._starting = false;
+                    startGrace.stop();
+                    probeSoon.restart();
                 } else if (root.needsPause) {
                     Launch.exec([root.recordBin, "--pause"]);
                     props.paused = !props.paused;
@@ -95,14 +115,40 @@ Singleton {
     }
 
     Timer {
-        interval: root.probing ? 500 : 2500
+        // Half a second while something is waiting on the answer: the state
+        // changing under the pointer. Ten seconds is enough to notice a recording
+        // started or stopped outside the shell, and costs one `pidof` per tick.
+        interval: root.probing || root.refCount > 0 ? 500 : 10000
         repeat: true
         running: true
+        triggeredOnStart: true
         onTriggered: {
             if (!checkProc.running) {
                 checkProc.running = true;
             }
         }
+    }
+
+    // After a stop there is nothing left to poll quickly for; check once the
+    // recorder has had time to finalise instead of waiting for the slow tick.
+    Timer {
+        id: probeSoon
+
+        interval: 1500
+        onTriggered: {
+            if (!checkProc.running) {
+                checkProc.running = true;
+            }
+        }
+    }
+
+    // Gives up on a start that never produced a recorder, e.g. a cancelled
+    // region selection, so the fast poll does not run until the next start.
+    Timer {
+        id: startGrace
+
+        interval: 60000
+        onTriggered: root._starting = false
     }
 
     Timer {

@@ -17,11 +17,15 @@ Item {
     required property int index
     required property bool selected
     required property var browser
+    /// Only the pinned grid can be rearranged; every other use leaves this false.
+    property bool reorderable: false
 
     readonly property bool isFavourite: root.modelData && Strings.testRegexList(GlobalConfig.launcher.favouriteApps, root.modelData.id)
     readonly property bool favouriteByRegex: root.modelData && !((GlobalConfig.launcher.favouriteApps ?? []).includes(root.modelData.id)) && root.isFavourite
     readonly property bool simple: Config.launcher.browseLayout === LauncherBrowseLayout.Simple
     readonly property int nameMode: Config.launcher.nameOverflow
+    readonly property bool dragging: root.reorderable && (root.browser?.dragFromIndex ?? -1) === root.index
+    readonly property bool dropTarget: root.reorderable && (root.browser?.reordering ?? false) && (root.browser?.dragToIndex ?? -1) === root.index && !root.dragging
 
     // Measured rather than read back off the label: the label's own truncation depends on the
     // line count these drive, so reading it would be circular.
@@ -43,6 +47,23 @@ Item {
     implicitWidth: Tokens.sizes.launcher.browseTileWidth
     implicitHeight: Tokens.sizes.launcher.browseTileHeight
 
+    // The dragged tile lifts off the grid so the gap it will land in reads clearly.
+    scale: root.dragging ? 1.06 : 1
+    z: root.dragging ? 2 : 0
+    opacity: root.dragging ? 0.92 : 1
+
+    Behavior on scale {
+        Anim {
+            type: Anim.FastSpatial
+        }
+    }
+
+    Behavior on opacity {
+        Anim {
+            type: Anim.DefaultEffects
+        }
+    }
+
     TextMetrics {
         id: nameMetrics
 
@@ -55,7 +76,7 @@ Item {
         anchors.margins: Tokens.spacing.extraSmall
         radius: Tokens.rounding.large
         color: Colours.palette.m3primary
-        opacity: root.selected ? 0.14 : 0
+        opacity: root.dropTarget ? 0.24 : root.selected ? 0.14 : 0
 
         Behavior on opacity {
             Anim {
@@ -70,17 +91,33 @@ Item {
         anchors.fill: parent
         radius: Tokens.rounding.large
         acceptedButtons: Qt.LeftButton | Qt.RightButton
+        // A press that turns into a drag rearranges the pinned grid; the grid must
+        // not take the drag as a flick before the tile has seen it.
+        preventStealing: root.reorderable
         onContainsMouseChanged: {
             if (containsMouse)
                 root.browser.selectTile(root.index);
         }
         onClicked: mouse => {
+            if (root.browser?.justReordered)
+                return;
             if (mouse.button === Qt.RightButton) {
                 root.browser.openContextMenu(root.modelData, root);
             } else {
                 root.browser.launch(root.modelData);
             }
         }
+        onPositionChanged: event => {
+            if (!root.reorderable || !pressed)
+                return;
+            if (!root.browser.reordering) {
+                if (Math.hypot(event.x - pressX, event.y - pressY) < Config.launcher.dragThreshold)
+                    return;
+                root.browser.beginReorder(root.index);
+            }
+            root.browser.updateReorder(root.mapToItem(root.browser.gridItem, event.x, event.y));
+        }
+        onReleased: root.browser.endReorder()
 
         ToolTip.visible: tileArea.containsMouse && !favArea.containsMouse && root.labelTruncated
         ToolTip.text: root.modelData?.name ?? ""

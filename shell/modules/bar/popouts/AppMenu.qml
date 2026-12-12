@@ -37,7 +37,7 @@ ColumnLayout {
     readonly property bool hasActiveWindow: Boolean(activeWindow && activeWindow.address)
     readonly property string appClass: activeWindow?.class || ""
     readonly property string windowTitle: activeWindow?.title || ""
-    readonly property var desktopEntry: DockManager.resolveEntry(root.appClass)?.entry ?? null
+    readonly property var desktopEntry: DockManager.desktopEntry(root.appClass)
     readonly property string appName: {
         if (!root.hasActiveWindow)
             return qsTr("Desktop");

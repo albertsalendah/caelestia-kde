@@ -76,7 +76,7 @@ test_a_widget_can_declare_a_sliding_popout() {
 test_the_editor_labels_plugin_widgets() {
     assert_file_contains "$EDITOR" 'for (const widget of BarWidgetRegistry.widgets)' \
         "the toggle editor has to label every registered widget"
-    assert_file_contains "$EDITOR" 'if (!BarWidgets.isKnown(entry.id)) continue;' \
+    assert_file_contains "$EDITOR" 'if (!BarWidgets.isKnown(entry.id) || TrayRegistry.keyOfRow(entry.id).length > 0) continue;' \
         "entries left behind by a removed plugin must not linger in the editor"
 }
 

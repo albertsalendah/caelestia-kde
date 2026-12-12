@@ -109,8 +109,10 @@ Item {
         const popH = content.nonAnimHeight;
         const popX = popoutsWrapper.targetX;
         let popY = popoutsWrapper.y;
-        if (bar.isHorizontal && !content.isDetached)
-            popY = bar.position === "bottom" ? root.height - popH : 0;
+        // The popout follows its own panel, which for the dock can be vertical while the
+        // bar is not.
+        if (popoutsWrapper.isHorizontal && !content.isDetached)
+            popY = popoutsWrapper.activePanel.position === "bottom" ? root.height - popH : 0;
         return popX < notifications.x + notifW && popX + popW > notifications.x
             && popY < notifications.y + notifH && popY + popH > notifications.y;
     }

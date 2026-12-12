@@ -7,6 +7,10 @@ import qs.services
 QtObject {
     id: root
 
+    readonly property real rawScale: !isNaN(Config.bar.scale) ? Config.bar.scale : 1.0
+    readonly property real barScale: rawScale < 1.0 ? Math.sqrt(Math.max(0.1, rawScale)) : rawScale
+    readonly property int barThickness: Math.round(Tokens.sizes.bar.innerWidth * barScale)
+
     readonly property list<var> widgets: [
         { id: "logo", zone: "left" },
         { id: "workspaces", zone: "left" },
@@ -14,13 +18,12 @@ QtObject {
         { id: "greeter", zone: "left" },
         { id: "dock", zone: "middle" },
         { id: "tray", zone: "right" },
+        { id: "pinnedTray", zone: "right" },
         { id: "updateIndicator", zone: "right" },
         { id: "github", zone: "right" },
         { id: "media", zone: "right" },
         { id: "clock", zone: "right" },
         { id: "statusIcons", zone: "right" },
-        { id: "kbLayoutIndicator", zone: "right" },
-        { id: "notificationsIndicator", zone: "right" },
         { id: "perfCpu", zone: "right" },
         { id: "perfMemory", zone: "right" },
         { id: "perfStorage", zone: "right" },
@@ -101,8 +104,8 @@ QtObject {
         case "bluetooth":
         case "battery":
         case "peripheralBattery":
-        case "clipboard":
         case "notifications":
+        case "clipboard":
             return true;
         default:
             return false;
@@ -118,6 +121,8 @@ QtObject {
                 overrides[iconId] = entry;
         }
         const anchor = raw.find(entry => entry.id === "statusIcons") ?? {};
+        if (anchor.enabled === false)
+            return [];
 
         const entries = [];
         for (const icon of Config.bar.statusIcons.values ?? []) {
@@ -131,6 +136,7 @@ QtObject {
                 kind: "statusIcon",
                 enabled: override ? override.enabled !== false : true,
                 zone: override?.zone ?? anchor.zone ?? "right",
+                inStatusPill: override?.inStatusPill !== undefined ? override.inStatusPill : true,
                 systemTray: false,
                 draggable: true
             });
@@ -140,26 +146,27 @@ QtObject {
 
     // The bar's own rows for the tray's icons: each is the place one icon holds among
     // the bar's icons, so a drag can put an app next to the battery or the cup.
-    function trayEntry(key: string, row: var): var {
+    function trayEntry(key: string, row: var, fallbackZone: string): var {
         return {
             id: TrayRegistry.rowOf(key),
             kind: "trayItem",
             key: key,
             enabled: row.enabled !== false,
-            zone: row.zone ?? "right",
+            zone: row.zone ?? fallbackZone ?? "right",
             systemTray: false,
             draggable: true
         };
     }
 
     // The tray's icons that have no row of their own yet, in the tray's own order.
-    function trayEntries(placed: var): var {
+    function trayEntries(placed: var, zone: string, excludeVisible: bool): var {
+        const items = excludeVisible ? TrayRegistry.barItems.filter(item => TrayRegistry.stateOfItem(item) !== "visible") : TrayRegistry.barItems;
         const entries = [];
-        for (const item of TrayRegistry.barItems) {
+        for (const item of items) {
             const key = TrayRegistry.keyOfItem(item);
             if (placed[key])
                 continue;
-            entries.push(root.trayEntry(key, {}));
+            entries.push(root.trayEntry(key, {}, zone));
         }
         return entries;
     }
@@ -183,6 +190,13 @@ QtObject {
                 ownRows[trayKey] = true;
         }
 
+        const trayGroup = raw.find(entry => entry.id === "tray");
+        const statusGroup = raw.find(entry => entry.id === "statusIcons");
+        const pinnedGroup = raw.find(entry => entry.id === "pinnedTray");
+        const trayEnabled = !trayGroup || trayGroup.enabled !== false;
+        const statusEnabled = !statusGroup || statusGroup.enabled !== false;
+        const pinnedEnabled = !pinnedGroup || pinnedGroup.enabled !== false;
+
         let anchored = false;
         const entries = [];
         for (const entry of raw) {
@@ -191,11 +205,15 @@ QtObject {
             if (iconId.length > 0) {
                 const icon = icons.find(icon => icon.id === iconId);
                 if (icon && icon.enabled && root.statusIconActive(iconId)) {
+                    const statusZone = statusGroup?.zone ?? "right";
+                    const entryZone = entry.zone ?? "right";
+                    const defaultInPill = statusEnabled && entryZone === statusZone;
                     entries.push({
                         id: entry.id,
                         kind: "statusIcon",
                         enabled: entry.enabled !== false,
-                        zone: entry.zone ?? "right",
+                        zone: entryZone,
+                        inStatusPill: entry.inStatusPill !== undefined ? entry.inStatusPill : defaultInPill,
                         systemTray: false,
                         draggable: true
                     });
@@ -203,17 +221,27 @@ QtObject {
                 continue;
             }
             if (trayKey.length > 0) {
-                if (TrayRegistry.itemOf(trayKey))
-                    entries.push(root.trayEntry(trayKey, entry));
+                if (!trayEnabled)
+                    continue;
+                const item = TrayRegistry.itemOf(trayKey);
+                if (item && !TrayRegistry.isHidden(item) && !(pinnedEnabled && TrayRegistry.stateOfItem(item) === "visible"))
+                    entries.push(root.trayEntry(trayKey, entry, entry.zone ?? (trayGroup?.zone ?? "right")));
                 continue;
             }
             if (entry.id === "tray") {
                 entries.push(entry);
-                entries.push(...root.trayEntries(ownRows));
+                if (entry.enabled !== false) {
+                    if (!pinnedGroup)
+                        entries.push({ id: "pinnedTray", enabled: true, zone: entry.zone ?? "left", inStatusPill: false });
+                    entries.push(...root.trayEntries(ownRows, entry.zone ?? "left", pinnedEnabled));
+                }
                 continue;
             }
             if (entry.id === "statusIcons") {
-                entries.push(...root.statusIconEntries(node, ownRows));
+                if (entry.enabled !== false) {
+                    entries.push(entry);
+                    entries.push(...root.statusIconEntries(node, ownRows));
+                }
                 anchored = true;
                 continue;
             }
@@ -221,7 +249,7 @@ QtObject {
         }
         // A row outlives the group it was dragged out of, so icons sent somewhere keep
         // belonging there even without their anchor.
-        if (!anchored && raw.some(entry => root.statusIconId(entry.id).length > 0))
+        if (!anchored && statusEnabled && raw.some(entry => root.statusIconId(entry.id).length > 0))
             entries.push(...root.statusIconEntries(node, ownRows));
         return entries;
     }
@@ -290,36 +318,62 @@ QtObject {
         }));
     }
 
-    function normalizedZoneEntries(node: var, zone: string): var {
-        return root.normalizedEntries(root.zoneEntries(root.viewEntries(node), zone), zone);
+    function isContainerAllowed(id: string): bool {
+        return root.statusIconId(id).length > 0
+            || TrayRegistry.keyOfRow(id).length > 0
+            || id === "keepawake"
+            || id === "updateIndicator"
+            || id === "pinnedTray";
     }
 
-    // The right end of the bar is one tray, then the clock, then the power button
-    // where Windows puts shutdown. Everything else the user put in that zone is
-    // drawn inside the tray, so adding a widget there cannot grow a second row of
-    // orphan icons.
-    function rightLayoutEntries(node: var): var {
-        const entries = root.zoneEntries(root.viewEntries(node), "right");
-        const trayContent = entries.filter(entry => entry.id !== "clock" && entry.id !== "power" && entry.id !== "tray");
+    function isInStatusPill(entry: var, hasStatusIcons: bool): bool {
+        return hasStatusIcons && root.isContainerAllowed(entry.id) && entry.kind !== "trayItem" && entry.inStatusPill === true;
+    }
+
+    function normalizedZoneEntries(node: var, zone: string): var {
+        const entries = root.zoneEntries(root.viewEntries(node), zone);
+        const hasStatusIcons = entries.some(entry => entry.id === "statusIcons");
         const model = [];
-        if (entries.some(entry => entry.id === "tray") || trayContent.length > 0)
-            model.push({ id: "tray", kind: "tray", enabled: true, zone: "right", systemTray: true, draggable: false });
-        model.push(...root.normalizedEntries(entries.filter(entry => entry.id === "clock"), "right"));
-        model.push(...root.normalizedEntries(entries.filter(entry => entry.id === "power"), "right"));
+        let pushedTray = false;
+        let pushedStatus = false;
+
+        for (const entry of entries) {
+            if (entry.id === "tray") {
+                if (!pushedTray) {
+                    model.push({ id: "tray", kind: "tray", enabled: true, zone: zone, systemTray: true, draggable: false });
+                    pushedTray = true;
+                }
+            } else if (entry.kind === "trayItem") {
+                continue;
+            } else if (entry.id === "statusIcons") {
+                if (!pushedStatus) {
+                    model.push({ id: "statusIcons", kind: "statusIcons", enabled: true, zone: zone, systemTray: false, draggable: false });
+                    pushedStatus = true;
+                }
+            } else if (root.isInStatusPill(entry, hasStatusIcons)) {
+                continue;
+            } else {
+                model.push(...root.normalizedEntries([entry], zone));
+            }
+        }
         return model;
     }
 
-    // Widgets the tray owns, in the order the user arranged them. The tray entry
-    // itself is the container, and the clock and power stay outside it. Everything
-    // here is draggable into the hidden-icons box.
-    function systemTrayEntries(node: var): var {
-        return root.normalizedEntries(root.zoneEntries(root.viewEntries(node), "right")
-            .filter(entry => entry.id !== "clock" && entry.id !== "power" && entry.id !== "tray"), "right")
+    // Standalone tray on the bar holds only pinned tray items in its zone.
+    function trayBarItemsFor(node: var, zone: string): var {
+        return root.normalizedEntries(root.zoneEntries(root.viewEntries(node), zone)
+            .filter(entry => entry.kind === "trayItem"), zone)
             .map(entry => Object.assign(entry, { draggable: true }));
     }
 
-    function systemTrayShowsIcons(node: var): bool {
-        return root.zoneEntries(root.viewEntries(node), "right").some(entry => entry.id === "tray");
+    // Status icons pill holds status icons and any allowed widgets placed inside it.
+    function statusPillEntries(node: var, zone: string): var {
+        const entries = root.zoneEntries(root.viewEntries(node), zone);
+        const hasStatusIcons = entries.some(entry => entry.id === "statusIcons");
+        if (!hasStatusIcons)
+            return [];
+        return root.normalizedEntries(entries.filter(entry => root.isInStatusPill(entry, true)), zone)
+            .map(entry => Object.assign(entry, { draggable: true }));
     }
 
     function overflowWidgets(node: var): var {

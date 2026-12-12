@@ -29,7 +29,8 @@ Item {
 
         reloadableId: "utilities"
     }
-    readonly property bool shouldBeActive: visibilities.utilities && Config.utilities.enabled && !(visibilities.session && Config.session.enabled) && !visibilities.overview
+    readonly property bool showUtils: visibilities.utilities && Config.utilities.enabled && !(visibilities.session && Config.session.enabled) && !visibilities.overview
+    readonly property bool shouldBeActive: showUtils
     // The content is anchored to the top and left only, so the room this wrapper reserves
     // has to carry both sides of the inset: half of it is the margin the content is placed
     // at, the other half is what closes the gap at the bottom and the right. Reserving
@@ -39,13 +40,19 @@ Item {
     readonly property real totalPadding: root.panelInset * 2
     readonly property real nonAnimHeight: ((content.item as Content)?.nonAnimHeight ?? 0) + totalPadding
     property real offsetScale: shouldBeActive ? 0 : 1
+    property real utilLerp: showUtils ? 0 : 1
     property real sidebarLerp
 
     visible: offsetScale < 1
     anchors.bottomMargin: Config.bar.position === "bottom" ? 0 : (-implicitHeight - 5) * offsetScale
     anchors.topMargin: Config.bar.position === "bottom" ? (-implicitHeight - 5) * offsetScale : 0
     implicitHeight: content.implicitHeight + totalPadding
-    implicitWidth: sidebar.width * (1 - sidebar.offsetScale) * horizontalStretch * sidebarLerp + Tokens.sizes.utilities.width * (1 - sidebarLerp)
+    implicitWidth: {
+        const sidebarWidth = sidebar.width * (1 - sidebar.offsetScale) * horizontalStretch;
+        const utilsWidth = Tokens.sizes.utilities.width;
+        const t = Math.min(sidebarLerp, Math.max(0, utilLerp));
+        return sidebarWidth * t + utilsWidth * (1 - t);
+    }
     opacity: 1 - offsetScale
     states: State {
         name: "attachedToSidebar"
@@ -79,6 +86,11 @@ Item {
     Behavior on offsetScale {
         Anim {}
     }
+
+    Behavior on utilLerp {
+        Anim {}
+    }
+
     Loader {
         id: content
 

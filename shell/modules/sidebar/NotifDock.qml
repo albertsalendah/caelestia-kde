@@ -39,7 +39,7 @@ Item {
         anchors.right: parent.right
         anchors.margins: Tokens.padding.extraSmall
 
-        implicitHeight: Math.max(count.implicitHeight, titleText.implicitHeight, searchButton.implicitHeight)
+        implicitHeight: Math.max(count.implicitHeight, titleText.implicitHeight, searchButton.implicitHeight, clearButton.implicitHeight)
 
         StyledText {
             id: count
@@ -69,7 +69,7 @@ Item {
 
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: count.right
-            anchors.right: searchButton.left
+            anchors.right: clearButton.left
             anchors.leftMargin: Tokens.spacing.extraSmall
             anchors.rightMargin: Tokens.spacing.small
 
@@ -77,6 +77,29 @@ Item {
             color: Colours.palette.m3outline
             font: Tokens.font.label.large
             elide: Text.ElideRight
+        }
+
+        // Clearing belongs in the header, worded out next to the count it acts on,
+        // instead of floating as an unlabelled glyph over the Caelestia Mode card.
+        TextButton {
+            id: clearButton
+
+            anchors.right: searchButton.left
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.rightMargin: Tokens.spacing.extraSmall
+            opacity: root.notifCount > 0 ? 1 : 0
+            enabled: root.notifCount > 0
+
+            type: TextButton.Text
+            text: qsTr("Clear all")
+            font: Tokens.font.label.medium
+            onClicked: Notifs.clear()
+
+            Behavior on opacity {
+                Anim {
+                    type: Anim.DefaultEffects
+                }
+            }
         }
 
         // Only worth offering once there is something to search through.
@@ -127,7 +150,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: searchField.visible ? searchField.bottom : title.bottom
-        anchors.bottom: clearLoader.opacity > 0 ? clearLoader.top : (toggleRect.visible ? toggleRect.top : parent.bottom)
+        anchors.bottom: toggleRect.visible ? toggleRect.top : parent.bottom
         anchors.bottomMargin: Tokens.padding.medium
         anchors.topMargin: Tokens.spacing.medium
 
@@ -191,7 +214,6 @@ Item {
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.rightMargin: clearLoader.opacity > 0 ? clearLoader.width + Tokens.padding.medium * 2 : 0
 
         // The Caelestia Mode toggle is optional: without this the setting hid
         // nothing, because the card was laid out unconditionally.
@@ -248,46 +270,6 @@ Item {
                 onToggled: {
                     GlobalConfig.general.caelestiaMode = checked;
                 }
-            }
-        }
-    }
-
-    Loader {
-        id: clearLoader
-
-        asynchronous: true
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.margins: Tokens.padding.medium
-
-        scale: root.notifCount > 0 ? 1 : 0.5
-        opacity: root.notifCount > 0 ? 1 : 0
-        active: opacity > 0
-
-        sourceComponent: IconButton {
-            id: clearBtn
-
-            icon: "clear_all"
-            font: Tokens.font.icon.large
-            onClicked: Notifs.clear()
-
-            Elevation {
-                anchors.fill: parent
-                radius: parent.radius
-                z: -1
-                level: clearBtn.stateLayer.containsMouse ? 4 : 3
-            }
-        }
-
-        Behavior on scale {
-            Anim {
-                type: Anim.FastSpatial
-            }
-        }
-
-        Behavior on opacity {
-            Anim {
-                type: Anim.DefaultEffects
             }
         }
     }

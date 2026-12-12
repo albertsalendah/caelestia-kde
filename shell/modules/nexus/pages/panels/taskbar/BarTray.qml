@@ -22,8 +22,31 @@ PageBase {
         width: root.cappedWidth
         spacing: Tokens.spacing.extraSmall / 2
 
-        ToggleRow {
+        SelectRow {
             first: true
+            enabled: Config.bar.tray.compact
+            opacity: enabled ? 1.0 : 0.5
+            label: qsTr("Tray style")
+            subtext: qsTr("Choose between the overflow box and expanding inline on the bar")
+            active: menuItems.find(item => item.value === Config.bar.tray.style) ?? menuItems[0]
+            menuItems: [
+                MenuItem {
+                    text: qsTr("Modern")
+                    icon: "grid_view"
+                    value: "box"
+                },
+                MenuItem {
+                    text: qsTr("Expand on bar")
+                    icon: "unfold_more"
+                    value: "inline"
+                }
+            ]
+            onSelected: item => {
+                GlobalConfig.bar.tray.style = item.value;
+            }
+        }
+
+        ToggleRow {
             text: qsTr("Background")
             reset: ({ node: GlobalConfig.bar.tray, setting: "background" })
             checked: Config.bar.tray.background

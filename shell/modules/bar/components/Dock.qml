@@ -35,6 +35,11 @@ Item {
     // Icon size of a dock item. Derived from the configured item size rather than the
     // delegate's laid-out width, which is still 0 while the delegate is being created.
     readonly property real iconSize: Math.round(configuredItemSize * 0.7 / 2) * 2
+    // The launcher tile is drawn as the list header, so it takes a slot of its own:
+    // the container has to ask for room for it and the pointer maths has to skip it.
+    readonly property bool launcherShown: Config.bar.dock.showLauncher
+    readonly property int launcherSlots: launcherShown ? 1 : 0
+    readonly property real launcherAdvance: launcherShown ? container.itemSize + root.spacing : 0
 
     function publishMinimizeGeometry(): void {
         const win = QsWindow.window;
@@ -43,11 +48,12 @@ Item {
 
         const origin = listView.mapToItem(null, 0, 0);
         DockManager.publishMinimizeGeometries(
+            root.screenName,
             root,
             win,
             bar.isHorizontal,
-            origin.x,
-            origin.y,
+            bar.isHorizontal ? origin.x + root.launcherAdvance : origin.x,
+            bar.isHorizontal ? origin.y : origin.y + root.launcherAdvance,
             container.itemSize,
             root.spacing,
             bar.isHorizontal ? listView.width : listView.height,
@@ -61,7 +67,7 @@ Item {
     }
 
     function scrollByWheel(angleDelta: point, pixelDelta: point): void {
-        if (DockManager.isDragging) return;
+        if (DockManager.reordering) return;
 
         const isH = bar.isHorizontal;
         const fullSpan = Math.max(isH ? listView.contentWidth : listView.contentHeight, container.__computedContentWidth);
@@ -119,44 +125,30 @@ Item {
         if (bar.popouts.hasCurrent && bar.popouts.currentName === "dockcontext") return;
 
         const itemSize = container.itemSize;
-        const itemWidthWithSpacing = itemSize + spacing;
         const adjustedPos = isHorizontal ? relPos - container.x - padding : relPos - container.y - padding;
-        const scrolled = isHorizontal ? listView.contentX : listView.contentY;
         const visibleSpan = isHorizontal ? listView.width : listView.height;
 
-        if (adjustedPos < 0 || adjustedPos > visibleSpan) {
+        // Forgiving by one slot on each end: the list scrolls under the tile's header, so
+        // a pointer over the first or last icon can read as just outside the span.
+        if (adjustedPos < -itemSize || adjustedPos > visibleSpan + itemSize) {
             bar.popouts.hasCurrent = false;
             return;
         }
 
-        const index = Math.floor((adjustedPos + scrolled) / itemWidthWithSpacing);
-
-        if (index >= 0 && index < DockManager.modelDataArray.length) {
-            bar.popouts.currentName = "dockhover";
-            const centerOffset = index * itemWidthWithSpacing + itemSize / 2 - scrolled;
-            if (centerOffset < 0 || centerOffset > visibleSpan) {
-                bar.popouts.hasCurrent = false;
-                return;
-            }
-            const absoluteCenter = isHorizontal
-                ? container.mapToItem(null, padding + centerOffset, 0).x
-                : container.mapToItem(null, 0, padding + centerOffset).y;
-
-            bar.popouts.sourcePanel = "bar";
-            bar.popouts.currentCenter = absoluteCenter;
-            bar.popouts.dockModel = DockManager.modelDataArray[index];
-            bar.popouts.hasCurrent = true;
-        }
+        // Which item is hovered comes from the item itself; working an index out here
+        // needed the header slot and drifted, closing the preview of the icons at the ends.
     }
 
     implicitWidth: bar.isHorizontal ? container.width : container.implicitWidth
     implicitHeight: bar.isHorizontal ? container.implicitHeight : container.height
 
+    // The dock lists the windows of its own monitor, so every consumer asks the manager
+    // for the model of this screen instead of a single shared one.
+    readonly property string screenName: (root.bar && root.bar.screen) ? root.bar.screen.name : ""
+
     Component.onCompleted: {
-        if (root.bar && root.bar.screen) {
-            DockManager.targetScreen = root.bar.screen.name;
+        if (root.bar && root.bar.screen)
             Visibilities.registerDock(root.bar.screen, root);
-        }
     }
 
     Component.onDestruction: {
@@ -184,7 +176,7 @@ Item {
     StyledRect {
         id: container
 
-        property int __itemCount: DockManager.count
+        property int __itemCount: DockManager.dock(root.screenName).count + root.launcherSlots
         property real itemSize: root.configuredItemSize
         property real __computedContentWidth: __itemCount > 0 ? __itemCount * itemSize + (__itemCount - 1) * root.spacing : 0
 
@@ -248,7 +240,7 @@ Item {
         property int maxVerticalItems: Math.max(0, Math.floor((availableSize - padding * 2 - itemSize * 0.5) / (itemSize + spacing)))
         property real maxVerticalSize: maxVerticalItems >= 1 ? ((maxVerticalItems + 0.5) * itemSize + maxVerticalItems * spacing + padding * 2) : availableSize
 
-        color: DockManager.count > 0 ? Colours.tPalette.m3surfaceContainer : Qt.alpha(Colours.tPalette.m3surfaceContainer, 0)
+        color: __itemCount > 0 ? Colours.tPalette.m3surfaceContainer : Qt.alpha(Colours.tPalette.m3surfaceContainer, 0)
         radius: Tokens.rounding.full
         implicitWidth: bar.isHorizontal ? (__computedContentWidth + padding * 2) : bar.thickness
         implicitHeight: bar.isHorizontal ? bar.thickness : (__computedContentWidth + padding * 2)
@@ -258,7 +250,7 @@ Item {
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.RightButton
-            enabled: DockManager.count > 0
+            enabled: container.__itemCount > 0
 
             onClicked: mouse => {
                 const popouts = root.bar?.popouts;
@@ -333,10 +325,14 @@ Item {
                     Anim { properties: "x,y"; type: Anim.FastSpatial }
                 }
 
+                // Kept mounted and collapsed: the list does not always rebuild a header
+                // that comes back from null, and a header of width 0 costs nothing.
+                header: launcherTile
+
                 model: DelegateModel {
                     id: visualModel
 
-                    model: DockManager.listModel
+                    model: DockManager.dock(root.screenName).model
                     delegate: dockDelegate
                 }
             }
@@ -368,14 +364,50 @@ Item {
             }
         }
 
+        // A fixed tile that opens the launcher. Its width carries the list spacing so the
+        // icon keeps the same gap to the first app as the apps have between them.
+        Component {
+            id: launcherTile
+
+            Item {
+                width: root.bar.isHorizontal ? (root.launcherShown ? container.itemSize + root.spacing : 0) : container.itemSize
+                height: root.bar.isHorizontal ? container.itemSize : (root.launcherShown ? container.itemSize + root.spacing : 0)
+                visible: root.launcherShown
+
+                OsIcon {
+                    x: root.bar.isHorizontal ? Math.round((container.itemSize - width) / 2) : Math.round((parent.width - width) / 2)
+                    y: root.bar.isHorizontal ? Math.round((parent.height - height) / 2) : Math.round((container.itemSize - height) / 2)
+                    bar: root.bar
+                    iconSize: Math.round(root.configuredItemSize * 0.62)
+                }
+
+                // The launcher is not an app, so it has nothing to preview: hovering it
+                // drops whatever preview the previous icon left open.
+                Item {
+                    width: container.itemSize
+                    height: container.itemSize
+
+                    HoverHandler {
+                        onHoveredChanged: {
+                            if (hovered && bar.popouts.currentName === "dockhover")
+                                bar.popouts.hasCurrent = false;
+                        }
+                    }
+                }
+            }
+        }
+
         Component {
             id: dockDelegate
 
             DockItem {
                 id: itemDelegate
 
+                screenName: root.screenName
+
                 itemSize: container.itemSize
                 iconSize: root.iconSize
+                maxMagnification: 1.0
                 recolourIcons: Config.bar.dock.recolourIcons
                 showBadges: Config.bar.dock.showBadges
                 launchingStyle: Config.bar.dock.launchingStyle ?? "circle"

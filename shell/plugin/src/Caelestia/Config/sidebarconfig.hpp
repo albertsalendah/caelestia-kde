@@ -13,6 +13,8 @@ class SidebarConfig : public settings::ObjectNode {
     CONFIG_NODE(SidebarConfig, settings::ObjectNode)
 
     CONFIG_PROPERTY(bool, enabled, true)
+    CONFIG_PROPERTY(bool, showOnHover, false)
+    CONFIG_PROPERTY(int, minHoverThreshold, 200)
     CONFIG_PROPERTY(int, dragThreshold, 50)
     CONFIG_PROPERTY(int, grabWidth, 12)
     CONFIG_PROPERTY(QString, defaultTab, u"last"_s)

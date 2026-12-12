@@ -7,6 +7,10 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/privileges.sh"
 # shellcheck source=scripts/lib/packages.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/packages.sh"
 
+if ! command -v systemctl >/dev/null 2>&1; then
+    die "systemctl not found. Caelestia requires systemd; non-systemd distributions are not supported."
+fi
+
 if [[ "$BASE_DISTRO" == "arch" ]]; then
     ensure_yay() {
         if command -v yay >/dev/null 2>&1; then

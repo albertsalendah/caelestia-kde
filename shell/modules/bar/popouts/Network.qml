@@ -121,7 +121,6 @@ ColumnLayout {
                 id: scanButton
 
                 anchors.fill: parent
-                opacity: Nmcli.scanning ? 0 : 1
                 icon: "wifi_find"
                 font: Tokens.font.icon.medium
                 type: IconButton.Tonal
@@ -131,18 +130,12 @@ ColumnLayout {
                 inactiveOnColour: Colours.palette.m3onSurfaceVariant
                 disabled: Nmcli.scanning || !Nmcli.wifiEnabled
                 onClicked: Nmcli.rescanWifi()
-
-                Behavior on opacity {
-                    Anim {
-                        type: Anim.DefaultEffects
-                    }
-                }
             }
 
             CircularIndicator {
                 anchors.fill: parent
                 visible: Nmcli.scanning
-                strokeWidth: Tokens.padding.extraSmall / 2 * root.scaleOffset
+                strokeWidth: Tokens.padding.extraSmall * root.scaleOffset
                 bgColour: "transparent"
                 running: Nmcli.scanning
             }

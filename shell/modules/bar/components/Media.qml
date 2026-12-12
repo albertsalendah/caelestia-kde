@@ -8,6 +8,7 @@ import Caelestia.Config
 import Caelestia.Services
 import qs.components
 import qs.services
+import qs.modules.bar
 
 // Compact now-playing entry: truncated title plus the cava visualiser.
 StyledRect {
@@ -16,6 +17,7 @@ StyledRect {
     required property var popouts
 
     readonly property bool isHorizontal: Config.bar.position === "top" || Config.bar.position === "bottom"
+    readonly property int barThickness: BarWidgets.barThickness
     readonly property MprisPlayer player: Players.sourcePlayer(Config.bar.media.excludedSources)
 
     readonly property int maxLen: Config.bar.media.maxTitleLength
@@ -43,14 +45,11 @@ StyledRect {
         Players.setPlayerVolume(root.player, root.playerStream, Audio, v);
     }
 
-    implicitWidth: isHorizontal ? (root.hasContent && root.showText ? contentWidth + Tokens.padding.medium * 2 : Math.max(Tokens.sizes.bar.innerWidth, contentWidth + Tokens.padding.medium * 2)) : Tokens.sizes.bar.innerWidth
-    implicitHeight: isHorizontal ? Tokens.sizes.bar.innerWidth : (root.hasContent && root.showText ? contentHeight + Tokens.padding.medium * 2 : Math.max(Tokens.sizes.bar.innerWidth, contentHeight + Tokens.padding.medium * 2))
+    implicitWidth: isHorizontal ? (root.hasContent && root.showText ? contentWidth + Tokens.padding.medium * 2 : Math.max(root.barThickness, contentWidth + Tokens.padding.medium * 2)) : root.barThickness
+    implicitHeight: isHorizontal ? root.barThickness : (root.hasContent && root.showText ? contentHeight + Tokens.padding.medium * 2 : Math.max(root.barThickness, contentHeight + Tokens.padding.medium * 2))
 
     color: Config.bar.media.background ? Colours.tPalette.m3surfaceContainer : Qt.alpha(Colours.tPalette.m3surfaceContainer, 0)
     radius: Tokens.rounding.full
-
-    // A bar entry with auto-hide collapses instead of leaving an empty pill.
-    visible: enabled && (!Config.bar.media.autoHide || available)
 
     ServiceRef {
         service: Config.bar.media.showVisualiser ? Audio.cava : null
@@ -154,18 +153,12 @@ StyledRect {
         fontStyle: Tokens.font.icon.builders.medium.build()
     }
 
-    MouseArea {
-        anchors.fill: parent
-        acceptedButtons: Qt.RightButton
-        cursorShape: Qt.PointingHandCursor
-        onClicked: mouse => {
-            if (!root.popouts)
-                return;
-            root.popouts.currentName = "mediacontext";
-            root.popouts.currentCenter = root.isHorizontal ? root.mapToItem(null, root.implicitWidth / 2, 0).x : (root.mapToItem(null, 0, root.implicitHeight / 2).y ?? 0);
-            root.popouts.hasCurrent = true;
-            mouse.accepted = true;
-        }
+    PopoutMouseArea {
+        target: root
+        popouts: root.popouts
+        isHorizontal: root.isHorizontal
+        popoutName: "media"
+        contextName: "mediacontext"
     }
 
     WheelHandler {

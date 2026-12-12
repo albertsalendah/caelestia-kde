@@ -4,6 +4,7 @@
 #include <QtQuick/qquickitemgrabresult.h>
 #include <qfuturewatcher.h>
 #include <qimage.h>
+#include <qimagereader.h>
 #include <qloggingcategory.h>
 #include <qquickwindow.h>
 
@@ -146,9 +147,17 @@ void ImageAnalyser::update() {
             m_futureWatcher->setFuture(QtConcurrent::run(&ImageAnalyser::analyse, grabResult->image(), m_rescaleSize));
         });
     } else {
-        m_futureWatcher->setFuture(QtConcurrent::run([=, this](QPromise<AnalyseResult>& promise) {
-            const QImage image(m_source);
-            analyse(promise, image, m_rescaleSize);
+        // Copy by value: the job can outlive this object (gallery delegates get destroyed mid-run).
+        const QString source = m_source;
+        const int rescaleSize = m_rescaleSize;
+        m_futureWatcher->setFuture(QtConcurrent::run([source, rescaleSize](QPromise<AnalyseResult>& promise) {
+            // Decode straight at the small size; a full 4K decode costs ~28MB per image.
+            QImageReader reader(source);
+            const QSize size = reader.size();
+            if (rescaleSize > 0 && size.isValid() && (size.width() > rescaleSize || size.height() > rescaleSize)) {
+                reader.setScaledSize(size.scaled(rescaleSize, rescaleSize, Qt::KeepAspectRatio));
+            }
+            analyse(promise, reader.read(), rescaleSize);
         }));
     }
 }

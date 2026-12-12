@@ -19,6 +19,7 @@ class BarScrollActions : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, workspaces, true)
     CONFIG_PROPERTY(bool, volume, true)
     CONFIG_PROPERTY(bool, brightness, true)
+    CONFIG_PROPERTY(bool, invertSides, false)
 };
 
 class BarPopouts : public settings::ObjectNode {
@@ -26,7 +27,6 @@ class BarPopouts : public settings::ObjectNode {
 
     CONFIG_PROPERTY(bool, greeter, false)
     CONFIG_PROPERTY(bool, tray, true)
-    CONFIG_PROPERTY(bool, statusIcons, true)
     // On by default: the popout is the only way to reach the calendar, and the month
     // grid with its agenda is the whole point of the clock being clickable.
     CONFIG_PROPERTY(bool, clock, true)
@@ -114,6 +114,7 @@ class BarTray : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, background, false)
     CONFIG_PROPERTY(bool, recolour, false)
     CONFIG_PROPERTY(bool, compact, true)
+    CONFIG_PROPERTY(QString, style, u"box"_s)
     CONFIG_GLOBAL_LIST(BarTrayIconSubList, iconSubs, {})
     CONFIG_GLOBAL_PROPERTY(QStringList, hiddenIcons, QStringList())
     CONFIG_GLOBAL_PROPERTY(QStringList, alwaysVisible, QStringList())
@@ -135,8 +136,6 @@ class BarStatus : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, showLockStatus, true)
     CONFIG_PROPERTY(bool, showNotifications, true)
     CONFIG_PROPERTY(bool, showNightLight, true)
-    CONFIG_PROPERTY(int, clipboardEntries, 8)
-    CONFIG_PROPERTY(bool, clipboardOpenOnHover, true)
 };
 
 class BarClock : public settings::ObjectNode {
@@ -158,6 +157,7 @@ class BarDock : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, showBadges, true)
     CONFIG_PROPERTY(int, iconSize, 32)
     CONFIG_PROPERTY(bool, currentDesktopOnly, false)
+    CONFIG_PROPERTY(bool, showLauncher, false)
     CONFIG_ENUM_PROPERTY(DockWindowGrouping, windowGrouping, DockWindowGrouping::Combined)
     CONFIG_PROPERTY(bool, previewOnDesktop, true)
     CONFIG_GLOBAL_PROPERTY(QStringList, pinnedApps, QStringList({ u"firefox"_s, u"org.kde.dolphin"_s }))
@@ -293,17 +293,17 @@ class BarConfig : public settings::ObjectNode {
         DEFAULT_ARG({
             LIST_ENTRY(lockStatus, true),
             LIST_ENTRY(privacy, true),
-            LIST_ENTRY(microphone, false),
-            LIST_ENTRY(kbLayout, false),
+            LIST_ENTRY(microphone, true),
+            LIST_ENTRY(kbLayout, true),
             LIST_ENTRY(network, true),
             LIST_ENTRY(ethernet, true),
             LIST_ENTRY(bluetooth, true),
             LIST_ENTRY(audio, true),
             LIST_ENTRY(battery, true),
-            LIST_ENTRY(peripheralBattery, false),
+            LIST_ENTRY(peripheralBattery, true),
             LIST_ENTRY(nightlight, true),
-            LIST_ENTRY(clipboard, false),
             LIST_ENTRY(notifications, true),
+            LIST_ENTRY(clipboard, true),
         }))
     CONFIG_SUBOBJECT(BarClock, clock)
     CONFIG_SUBOBJECT(BarDock, dock)
@@ -320,13 +320,22 @@ class BarConfig : public settings::ObjectNode {
             vmap({ { u"id"_s, u"greeter"_s }, { u"enabled"_s, true }, { u"zone"_s, u"left"_s } }),
             vmap({ { u"id"_s, u"dock"_s }, { u"enabled"_s, true }, { u"zone"_s, u"middle"_s } }),
             vmap({ { u"id"_s, u"tray"_s }, { u"enabled"_s, true }, { u"zone"_s, u"right"_s } }),
-            vmap({ { u"id"_s, u"updateIndicator"_s }, { u"enabled"_s, true }, { u"zone"_s, u"right"_s } }),
+            vmap({ { u"id"_s, u"pinnedTray"_s }, { u"enabled"_s, true }, { u"zone"_s, u"right"_s } }),
+            vmap({ { u"id"_s, u"updateIndicator"_s }, { u"enabled"_s, true }, { u"zone"_s, u"tray"_s } }),
             vmap({ { u"id"_s, u"github"_s }, { u"enabled"_s, false }, { u"zone"_s, u"right"_s } }),
             vmap({ { u"id"_s, u"media"_s }, { u"enabled"_s, false }, { u"zone"_s, u"right"_s } }),
             vmap({ { u"id"_s, u"clock"_s }, { u"enabled"_s, true }, { u"zone"_s, u"right"_s } }),
             vmap({ { u"id"_s, u"statusIcons"_s }, { u"enabled"_s, true }, { u"zone"_s, u"right"_s } }),
-            vmap({ { u"id"_s, u"kbLayoutIndicator"_s }, { u"enabled"_s, false }, { u"zone"_s, u"right"_s } }),
-            vmap({ { u"id"_s, u"notificationsIndicator"_s }, { u"enabled"_s, false }, { u"zone"_s, u"right"_s } }),
+            vmap({ { u"id"_s, u"statusIcon:notifications"_s }, { u"enabled"_s, true }, { u"zone"_s, u"right"_s },
+                { u"inStatusPill"_s, true } }),
+            vmap({ { u"id"_s, u"statusIcon:microphone"_s }, { u"enabled"_s, true }, { u"zone"_s, u"tray"_s },
+                { u"inStatusPill"_s, false } }),
+            vmap({ { u"id"_s, u"statusIcon:kbLayout"_s }, { u"enabled"_s, true }, { u"zone"_s, u"tray"_s },
+                { u"inStatusPill"_s, false } }),
+            vmap({ { u"id"_s, u"statusIcon:peripheralBattery"_s }, { u"enabled"_s, true }, { u"zone"_s, u"tray"_s },
+                { u"inStatusPill"_s, false } }),
+            vmap({ { u"id"_s, u"statusIcon:nightlight"_s }, { u"enabled"_s, true }, { u"zone"_s, u"tray"_s },
+                { u"inStatusPill"_s, false } }),
             vmap({ { u"id"_s, u"perfCpu"_s }, { u"enabled"_s, false }, { u"zone"_s, u"right"_s } }),
             vmap({ { u"id"_s, u"perfMemory"_s }, { u"enabled"_s, false }, { u"zone"_s, u"right"_s } }),
             vmap({ { u"id"_s, u"perfStorage"_s }, { u"enabled"_s, false }, { u"zone"_s, u"right"_s } }),
@@ -339,7 +348,7 @@ class BarConfig : public settings::ObjectNode {
             vmap({ { u"id"_s, u"weather"_s }, { u"enabled"_s, false }, { u"zone"_s, u"right"_s } }),
             vmap({ { u"id"_s, u"shortcuts"_s }, { u"enabled"_s, false }, { u"zone"_s, u"right"_s } }),
             vmap({ { u"id"_s, u"screencapture"_s }, { u"enabled"_s, false }, { u"zone"_s, u"right"_s } }),
-            vmap({ { u"id"_s, u"keepawake"_s }, { u"enabled"_s, false }, { u"zone"_s, u"right"_s } }),
+            vmap({ { u"id"_s, u"keepawake"_s }, { u"enabled"_s, true }, { u"zone"_s, u"tray"_s } }),
         }))
     CONFIG_PROPERTY(QStringList, excludedScreens, QStringList())
 };

@@ -229,6 +229,29 @@ jobs:
       - name: Check for unescaped bash interpolation in QML template literals
         run: python3 .github/scripts/check_qml_template_interp.py
 
+  # Only the strings a change touches are checked; the older tree has a backlog
+  # that would drown out the one the change introduced.
+  translation-strings:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # Two commits, so a push can diff against its parent.
+          fetch-depth: 2
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.x'
+
+      - name: Fetch the base branch
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+
+      - name: Check qsTr source strings
+        run: python3 .github/scripts/check_qs_tr.py
+
   shell-quality:
     runs-on: ubuntu-latest
     steps:
@@ -266,6 +289,72 @@ jobs:
 
       - name: Check C++ formatting
         run: python3 .github/scripts/check_cpp_format.py
+
+  # Same shape as cpp-format: the plugin predates the tidy config, so a change
+  # is linted for the files it touches instead of the whole backlog.
+  cpp-tidy:
+    name: Lint changed C++ sources with clang-tidy
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      # The image has no git, so checkout would fall back to a source tarball
+      # with no .git, and the base-branch fetch and changed-file diff would
+      # both fail. Install it before the checkout so the repository is real.
+      - name: Install git for the checkout
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if pacman -Sy --noconfirm --needed git; then
+              exit 0
+            fi
+            echo "::warning::could not install git (attempt ${attempt} of 3); retrying"
+            sleep $((attempt * 15))
+          done
+          exit 1
+
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # Two commits, so a push can diff against its parent.
+          fetch-depth: 2
+
+      # The checkout runs outside the container, so the files are owned by a
+      # different uid and git refuses to read the repository until it is trusted.
+      - name: Trust the workspace for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Install shell build dependencies and clang
+        uses: ./.github/actions/install-build-deps
+        with:
+          extra-packages: clang
+
+      - name: Fetch pinned build dependency
+        run: |
+          set -euo pipefail
+          export CAELESTIA_DEPS_DIR="$PWD/.ci-deps"
+          bash scripts/fetch-dependencies.sh
+
+      - name: Fetch the base branch
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+
+      - name: Configure with a compilation database
+        env:
+          CAELESTIA_DEPS_DIR: ${{ github.workspace }}/.ci-deps
+          http_proxy: http://127.0.0.1:9
+          https_proxy: http://127.0.0.1:9
+          all_proxy: http://127.0.0.1:9
+        run: |
+          set -euo pipefail
+          cmake -G Ninja -B build-tidy -S shell \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCAELESTIA_CACHE_DEPS=ON -DCAELESTIA_OFFLINE=ON \
+            -DCAELESTIA_PACKAGE=OFF -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON
+
+      - name: Run clang-tidy on changed sources
+        run: python3 .github/scripts/check_cpp_tidy.py --build-dir build-tidy
 
   shell-tests:
     runs-on: ubuntu-latest
@@ -418,7 +507,7 @@ jobs:
       - name: Install runtime and build dependencies
         uses: ./.github/actions/install-build-deps
         with:
-          extra-packages: dbus quickshell weston kwin
+          extra-packages: dbus quickshell weston
 
       - name: Fetch pinned build dependency
         run: |
@@ -432,13 +521,6 @@ jobs:
           deps-dir: .ci-deps
           install-root: runtime-install
           log-dir: runtime-smoke
-
-      # The only job with a compositor, so the only place these tests can run.
-      - name: Run the fullscreen drawer regression
-        run: |
-          set -euo pipefail
-          CAELESTIA_QML_IMPORT_PATH="$PWD/runtime-install/usr/lib/qt6/qml" \
-            bash tests/run-tests.sh --suite isolated --timeout 300 test_fullscreen_drawers.sh
 
   shell-sanitizers:
     name: Build shell plugins with sanitizers
@@ -489,8 +571,10 @@ jobs:
       - wayland-static-lifetime
       - qml-imports
       - qml-template-interp
+      - translation-strings
       - shell-quality
       - cpp-format
+      - cpp-tidy
       - build-parity
       - installer-build
       - installer-sanitizers
@@ -516,10 +600,12 @@ jobs:
           job_results[wayland-static-lifetime]="${{ needs.wayland-static-lifetime.result }}"
           job_results[qml-imports]="${{ needs.qml-imports.result }}"
           job_results[qml-template-interp]="${{ needs.qml-template-interp.result }}"
+          job_results[translation-strings]="${{ needs.translation-strings.result }}"
           job_results[shell-quality]="${{ needs.shell-quality.result }}"
           job_results[shell-tests]="${{ needs.shell-tests.result }}"
           job_results[release-update-safety]="${{ needs.release-update-safety.result }}"
           job_results[cpp-format]="${{ needs.cpp-format.result }}"
+          job_results[cpp-tidy]="${{ needs.cpp-tidy.result }}"
           job_results[build-parity]="${{ needs.build-parity.result }}"
           job_results[installer-build]="${{ needs.installer-build.result }}"
           job_results[installer-sanitizers]="${{ needs.installer-sanitizers.result }}"

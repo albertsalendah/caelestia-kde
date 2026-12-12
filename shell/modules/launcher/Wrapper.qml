@@ -98,13 +98,16 @@ Item {
             xScale: root.lampScaleX
             origin.x: (content.width || root.implicitWidth) / 2
         }
-        sourceComponent: Component {
-            Content {
-                visibilities: root.visibilities
-                panels: root.panels
-                maxWidth: root.maxWidth
-                maxHeight: root.maxHeight
-            }
+        sourceComponent: launcherContent
+    }
+    Component {
+        id: launcherContent
+
+        Content {
+            visibilities: root.visibilities
+            panels: root.panels
+            maxWidth: root.maxWidth
+            maxHeight: root.maxHeight
         }
     }
 }

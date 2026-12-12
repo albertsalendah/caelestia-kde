@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Caelestia.Config
+import Caelestia.Images
 import qs.components
 import qs.services
 import qs.utils
@@ -24,8 +25,13 @@ Scope {
     readonly property string url: "file://" + path.split("/").map(encodeURIComponent).join("/")
     readonly property bool isDesktopFile: fileName.toLowerCase().endsWith(".desktop")
     readonly property string kind: fileIsDir ? "dir" : "file"
+    // FolderListModel.fileSuffix uses QFileInfo::completeSuffix(), so "a.b.jpg" yields "b.jpg".
+    readonly property string ext: fileIsDir ? "" : fileSuffix.toLowerCase().split(".").pop()
     // Rough type for "Sort by type": launchers together, then by extension.
-    readonly property string typeName: isDesktopFile ? " application" : fileIsDir ? "" : fileSuffix.toLowerCase()
+    // Pictures show a thumbnail of themselves instead of a generic image icon.
+    readonly property bool isImage: !fileIsDir && ["png", "jpg", "jpeg", "gif", "svg", "webp", "bmp"].includes(ext)
+    readonly property bool showPreviews: DesktopLayout.showPreviews
+    readonly property string typeName: isDesktopFile ? " application" : fileIsDir ? "" : ext
 
     property string desktopName: ""
     // The Name key the label was read from, e.g. "Name[zh_CN]".
@@ -58,10 +64,9 @@ Scope {
             return "folder";
         if (isDesktopFile)
             return desktopIcon || desktopEntry?.icon || "application-x-executable";
-        const ext = fileSuffix.toLowerCase();
         if (ext === "pdf")
             return "application-pdf";
-        if (["png", "jpg", "jpeg", "gif", "svg", "webp", "bmp"].includes(ext))
+        if (isImage)
             return "image-x-generic";
         if (["mp4", "mkv", "webm", "avi", "mov"].includes(ext))
             return "video-x-generic";
@@ -82,6 +87,8 @@ Scope {
     property var pendingLaunchPaths: []
 
     function iconSource(materialYou: bool): string {
+        if (isImage && showPreviews)
+            return IUtils.urlForPath(path, Image.PreserveAspectCrop);
         const setBase = Qt.resolvedUrl(Quickshell.shellDir + "/assets/icons/yet-another-monochrome-icon-set");
         if (appIcon !== "") {
             if (appIcon.startsWith("/"))
@@ -98,6 +105,15 @@ Scope {
         return "image://icon/" + iconName;
     }
 
+    // Only icons served by the bundled monochrome set are glyphs that can be
+    // recoloured. An absolute path is a full-colour image: running the Colouriser over
+    // it flattens it into a single-colour silhouette, so it is shown as it is.
+    function iconIsTintable(materialYou: bool): bool {
+        if (!materialYou || (isImage && showPreviews))
+            return false;
+        return !(appIcon !== "" && appIcon.startsWith("/"));
+    }
+
     function fallbackIconSource(): string {
         if (appIcon !== "") {
             if (appIcon.startsWith("/"))
@@ -109,7 +125,7 @@ Scope {
 
     function launch(): void {
         if (!isDesktopFile) {
-            Launch.exec(["xdg-open", path]);
+            executableCheck.running = true;
             return;
         }
         root.pendingLaunchPaths = [];
@@ -126,6 +142,21 @@ Scope {
 
     function reloadDesktopFile(): void {
         desktopFile.reload();
+    }
+
+    // KIO refuses executables via xdg-open; run executable ELF binaries (including AppImages)
+    // directly while keeping scripts and disguised files on xdg-open.
+    Process {
+        id: executableCheck
+
+        running: false
+        command: ["sh", "-c", 'f=$(readlink -f -- "$1" 2>/dev/null) || exit 1; [ -f "$f" ] && [ -x "$f" ] || exit 1; [ "$(head -c 4 -- "$f" | od -An -c | tr -d " ")" = "177ELF" ] && exit 0; exit 1', "exec-check", root.path]
+        onExited: code => {
+            if (code === 0)
+                Launch.exec([root.path]);
+            else
+                Launch.exec(["xdg-open", root.path]);
+        }
     }
 
     // KDE treats a launcher as trusted when it is owned by root or carries the

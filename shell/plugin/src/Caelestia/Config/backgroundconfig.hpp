@@ -35,9 +35,19 @@ class BackgroundVisualiser : public settings::ObjectNode {
     CONFIG_NODE(BackgroundVisualiser, settings::ObjectNode)
 
     CONFIG_PROPERTY(bool, enabled, true)
-    CONFIG_PROPERTY(QString, profile, QStringLiteral("user"))
+    CONFIG_PROPERTY(bool, immersiveMusic, false)
+    CONFIG_PROPERTY(bool, vinylRecord, false)
+    CONFIG_PROPERTY(qreal, centerGap, 0.2)
+    CONFIG_PROPERTY(QString, engine, QStringLiteral("auto"))
+    CONFIG_PROPERTY(QString, profile, QStringLiteral("double_reversed"))
     CONFIG_PROPERTY(bool, autoHide, true)
     CONFIG_PROPERTY(bool, hideOnAllMonitors, false)
+};
+
+class DesktopMusicSnowfall : public settings::ObjectNode {
+    CONFIG_NODE(DesktopMusicSnowfall, settings::ObjectNode)
+
+    CONFIG_PROPERTY(bool, enabled, false)
 };
 
 class DesktopLyricsBackground : public settings::ObjectNode {
@@ -79,6 +89,12 @@ class BackgroundConfig : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, wallpaperEnabled, false)
     CONFIG_PROPERTY(QString, wallpaperEngine, QStringLiteral("auto"))
     CONFIG_PROPERTY(int, wallpaperFillMode, 2)
+    /// Draw one picture across the whole desktop instead of the same centre crop
+    /// on every screen.
+    CONFIG_PROPERTY(bool, spanScreens, false)
+    /// Let any output paint its own picture, with its own scaling, instead of the
+    /// shared one.
+    CONFIG_PROPERTY(bool, perScreenWallpapers, false)
     CONFIG_PROPERTY(bool, wallpaperRecolor, false)
     CONFIG_PROPERTY(qreal, wallpaperRecolorStrength, 0.5)
     CONFIG_PROPERTY(bool, slideshowEnabled, false)
@@ -98,6 +114,7 @@ class BackgroundConfig : public settings::ObjectNode {
     CONFIG_SUBOBJECT(DesktopClock, desktopClock)
     CONFIG_SUBOBJECT(DesktopLyrics, desktopLyrics)
     CONFIG_SUBOBJECT(DesktopShapes, desktopShapes)
+    CONFIG_SUBOBJECT(DesktopMusicSnowfall, musicSnowfall)
     CONFIG_SUBOBJECT(BackgroundVisualiser, visualiser)
 };
 

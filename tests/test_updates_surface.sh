@@ -310,6 +310,28 @@ test_the_outcome_of_a_run_comes_back() {
         "which the updater writes when it finishes"
 }
 
+test_a_failed_run_is_reported_as_a_failure() {
+    local updater="$REPO_ROOT/src/bin/caelestia-update"
+
+    assert_file_contains "$updater" 'record last-update failed' \
+        "the updater records a failure, so the page has something to report"
+    assert_file_contains "$updater" 'RECORDING=1' \
+        "and only once it owns the run, so a second one cannot overwrite that record"
+}
+
+test_the_stored_install_answers_are_honoured_by_every_update_path() {
+    local updater="$REPO_ROOT/src/bin/caelestia-update"
+
+    assert_file_contains "$updater" '. "$HOME/.config/caelestia-kde/install.env"' \
+        "the updater reads the answers the installer collected"
+    assert_file_contains "$REPO_ROOT/update.sh" '. "$HOME/.config/caelestia-kde/install.env"' \
+        "as the checkout updater already did"
+    assert_file_contains "$REPO_ROOT/scripts/08-build-shell.sh" 'APPLY_LOCKSCREEN' \
+        "which is what decides whether the lock screen greeter is installed"
+    assert_file_contains "$updater" 'SKIP_SYSTEM_UPDATE' \
+        "and that an install which opted out of a system upgrade keeps that answer"
+}
+
 test_staging_is_a_separate_step() {
     local updater
     updater="$REPO_ROOT/src/bin/caelestia-update"
@@ -324,7 +346,7 @@ test_the_run_reports_its_own_progress() {
 
     assert_file_contains "$updater" 'printf '"'"'%s|%s|%s|%s\n'"'"' "$1" "$2" "$3"' \
         "the updater writes the stage it is in where the shell can read it"
-    assert_file_contains "$updater" 'stage 1 5' "and reports the first of its five stages"
+    assert_file_contains "$updater" 'stage 1 6' "and reports the first of its six stages"
     assert_file_contains "$updater" 'clear_progress' "and clears the record when it finishes"
 
     assert_file_contains "$CHECKER" 'progressFile' "the checker watches that record"
@@ -355,6 +377,38 @@ test_a_run_the_shell_started_restarts_the_shell() {
     assert_file_contains "$updater" '"${NEEDS_LOGOUT:-0}"' "and the record carries it"
     assert_file_contains "$CHECKER" 'lastResultLogout' "which the shell reads back"
     assert_file_contains "$STATUS" 'qsTr("Log out and back in to load it")' "and says so after the restart"
+}
+
+test_both_update_paths_make_the_same_restart_decision() {
+    local updater="$REPO_ROOT/src/bin/caelestia-update" checkout="$REPO_ROOT/update.sh"
+
+    assert_file_contains "$updater" 'SHELL_CHANGED' "the updater asks whether the update moved the shell"
+    assert_file_contains "$checkout" 'shell_changed "$PREV_REV" "$NEW_REV"' "so does the checkout updater"
+    assert_file_contains "$checkout" 'record_result ok "$UPDATE_LABEL" 0 1' \
+        "and it reports the logout the shell should ask for"
+    assert_file_contains "$checkout" 'INTERACTIVE' "with the same rule for a run nobody is watching"
+    assert_file_contains "$checkout" 'last-update' "and leaves the outcome where the page reads it"
+}
+
+test_granted_privileges_need_no_prompt() {
+    assert_file_contains "$REPO_ROOT/src/bin/caelestia-update" '/usr/bin/sudo -n true' \
+        "privileges that are already granted must not raise a prompt"
+}
+
+# The install writes the shell's config tree to ~/.config whatever XDG_CONFIG_HOME says
+# (install_shell_config), and 08-build-shell.sh records the installed revision there. An
+# updater deriving the path from XDG_CONFIG_HOME read a file nobody writes, so every
+# update looked like a rebuilt shell and the recorded revision never moved.
+test_both_updaters_read_the_config_path_the_install_writes() {
+    assert_file_contains "$REPO_ROOT/scripts/08-build-shell.sh" \
+        '"$HOME/.config/quickshell/caelestia"' \
+        "the build records its revision under the directory an install uses"
+    assert_file_contains "$REPO_ROOT/src/bin/caelestia-update" \
+        'QUICKSHELL_DIR="$HOME/.config/quickshell/caelestia"' \
+        "and the updater reads the same path"
+    assert_file_contains "$REPO_ROOT/update.sh" \
+        'CONFIG_DIR="$HOME/.config/quickshell/caelestia"' \
+        "as does the checkout updater"
 }
 
 test_a_run_that_never_started_is_reported() {

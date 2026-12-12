@@ -81,7 +81,7 @@ inline QJsonObject defaultKeybinds() {
         { QStringLiteral("refreshDevices"), QStringLiteral("") }, { QStringLiteral("mediaToggle"), QStringLiteral("") },
         { QStringLiteral("mediaPrev"), QStringLiteral("") }, { QStringLiteral("mediaNext"), QStringLiteral("") },
         { QStringLiteral("mediaStop"), QStringLiteral("") }, { QStringLiteral("clearNotifs"), QStringLiteral("") },
-        { QStringLiteral("workspace1"), QStringLiteral("Meta+1") },
+        { QStringLiteral("toggleDnd"), QStringLiteral("") }, { QStringLiteral("workspace1"), QStringLiteral("Meta+1") },
         { QStringLiteral("workspace2"), QStringLiteral("Meta+2") },
         { QStringLiteral("workspace3"), QStringLiteral("Meta+3") },
         { QStringLiteral("workspace4"), QStringLiteral("Meta+4") },

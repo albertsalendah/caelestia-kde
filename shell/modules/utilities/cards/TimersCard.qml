@@ -198,7 +198,7 @@ StyledRect {
                 StyledTextField {
                     id: digitsField
 
-                    Layout.preferredWidth: 96
+                    Layout.preferredWidth: 115
                     horizontalAlignment: TextInput.AlignHCenter
                     placeholderText: qsTr("300 = 3:00")
                     onAccepted: root.beginTyped()

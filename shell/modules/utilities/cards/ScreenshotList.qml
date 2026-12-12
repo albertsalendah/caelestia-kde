@@ -100,7 +100,9 @@ ColumnLayout {
                     if (!matches)
                         return time;
                     const date = new Date(matches[1], matches[2] - 1, matches[3], matches[4], matches[5], matches[6]);
-                    return qsTr("Screenshot at %1").arg(Qt.formatDateTime(date, Qt.locale()));
+                    const dateStr = date.toLocaleDateString(Time.locale, Locale.ShortFormat);
+                    const timeStr = date.toLocaleTimeString(Time.locale, Units.twelveHourClock ? "h:mm a" : "hh:mm");
+                    return qsTr("Screenshot at %1").arg(`${dateStr} ${timeStr}`);
                 }
                 color: Colours.palette.m3onSurfaceVariant
                 elide: Text.ElideRight

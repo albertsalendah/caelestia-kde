@@ -9,9 +9,9 @@
 #include <atomic>
 #include <stop_token>
 #include <thread>
-#include <vector>
 
 #include "../Config/enums.hpp"
+#include "util/ringbuffer.hpp"
 #include "service.hpp"
 
 namespace caelestia::services {
@@ -20,6 +20,26 @@ namespace ac {
 
 constexpr quint32 SAMPLE_RATE = 44100;
 constexpr quint32 CHUNK_SIZE = 512;
+
+// Lockable which never makes the RT writer wait, as it only try_locks. Readers spin, they only wait on a short copy.
+class SpinLock {
+public:
+    void lock() {
+        while (m_flag.test_and_set(std::memory_order_acquire)) {
+            while (m_flag.test(std::memory_order_relaxed))
+                std::this_thread::yield();
+        }
+    }
+
+    bool try_lock() { // NOLINT(readability-identifier-naming): Lockable requirement
+        return !m_flag.test_and_set(std::memory_order_acquire);
+    }
+
+    void unlock() { m_flag.clear(std::memory_order_release); }
+
+private:
+    std::atomic_flag m_flag;
+};
 
 } // namespace ac
 
@@ -46,8 +66,6 @@ private:
     static void handleStop(void* data, uint64_t count);
     void streamStateChanged(pw_stream_state state);
     void processStream();
-
-    [[nodiscard]] unsigned int nextPowerOf2(unsigned int n);
 };
 
 class AudioCollector : public Service {
@@ -69,10 +87,12 @@ private:
     ~AudioCollector();
 
     std::jthread m_thread;
-    std::vector<float> m_buffer1;
-    std::vector<float> m_buffer2;
-    std::atomic<std::vector<float>*> m_readBuffer;
-    std::atomic<std::vector<float>*> m_writeBuffer;
+    util::RingBuffer<float> m_samples;
+    ac::SpinLock m_samplesLock;
+    util::RingBuffer<float> m_pending; // Writer thread only, holds chunks which arrived while a reader had the lock
+    std::atomic<bool> m_discardPending;
+
+    template <typename T> quint32 readLatest(T* out, quint32 count);
 
     void start() override;
     void stop() override;

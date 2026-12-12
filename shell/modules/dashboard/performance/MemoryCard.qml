@@ -83,8 +83,19 @@ StyledRect {
             }
         }
 
+        TextMetrics {
+            id: usageMetrics
+
+            font: usageText.font
+            text: "888.8 GiB / 888.8 GiB"
+        }
+
         StyledText {
+            id: usageText
+
             Layout.alignment: Qt.AlignHCenter
+            Layout.minimumWidth: Math.ceil(usageMetrics.advanceWidth / 2) * 2
+            horizontalAlignment: Text.AlignHCenter
             text: Units.formatKibUsage(Memory.used, Memory.total)
             font: Tokens.font.body.medium
         }

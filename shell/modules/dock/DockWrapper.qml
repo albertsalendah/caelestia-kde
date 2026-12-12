@@ -33,7 +33,7 @@ Item {
     readonly property real iconSize: Math.max(12, Config.dockPanel.iconSize)
     readonly property real itemSize: Math.max(8, Math.max(Config.dockPanel.size, root.iconSize))
     readonly property bool hasLauncher: Config.dockPanel.showLauncherIcon
-    readonly property int itemCount: DockManager.count + (hasLauncher ? 1 : 0)
+    readonly property int itemCount: DockManager.dock(root.screen.name).count + (hasLauncher ? 1 : 0)
     readonly property real computedContentSpan: {
         if (itemCount <= 0)
             return 0;
@@ -77,7 +77,10 @@ Item {
     readonly property bool shouldBeVisible: !fullscreen && !disabled && !visibilities.overview && (keptOpen || visibilities.dockPanel || hovered || popoutActiveOnDock || (hasLauncher && visibilities.launcher))
     property bool pointerInReach: false
     property bool revealActive: false
-    readonly property bool hovered: revealActive || dockHoverTracker.hovered
+    // `hovered` latches the reveal animation for a moment, so it cannot answer "is the
+    // pointer here": popouts used it and never closed in the vertical positions.
+    readonly property bool pointerHovered: dockHoverTracker.hovered
+    readonly property bool hovered: revealActive || pointerHovered
     readonly property bool isLauncherHovered: {
         if (!root.hasLauncher || !dockHoverTracker.hovered)
             return false;
@@ -101,6 +104,7 @@ Item {
 
         const origin = listView.mapToItem(null, 0, 0);
         DockManager.publishMinimizeGeometries(
+            root.screen.name,
             root,
             win,
             root.isHorizontal,
@@ -115,7 +119,7 @@ Item {
     }
 
     function scrollByWheel(angleDelta: point, pixelDelta: point): void {
-        if (DockManager.isDragging) return;
+        if (DockManager.reordering) return;
 
         const isH = root.isHorizontal;
         const fullSpan = Math.max(isH ? listView.contentWidth : listView.contentHeight, root.computedContentSpan);
@@ -190,7 +194,9 @@ Item {
 
     width: clampedWidth
     height: clampedHeight
-    clip: false
+    // The island is sized for the dock, so anything outside it belongs to the drawer, not
+    // to the icons that are collapsing with it.
+    clip: true
     visible: !visibilities.overview && (isHorizontal ? height > Math.max(Config.border.thickness, Config.border.minThickness) : width > Math.max(Config.border.thickness, Config.border.minThickness))
     implicitWidth: isHorizontal ? 0 : (fullscreen ? 0 : Config.border.thickness)
     implicitHeight: isHorizontal ? (fullscreen ? 0 : Config.border.thickness) : 0
@@ -242,7 +248,7 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.RightButton
-                enabled: DockManager.count > 0
+                enabled: DockManager.dock(root.screen.name).count > 0
 
                 onClicked: mouse => {
                     if (!root.popouts)
@@ -271,8 +277,13 @@ Item {
             Item {
                 id: innerArea
 
-                anchors.fill: parent
-                anchors.margins: root.padding
+                // Anchored to the inner edge instead of filling the frame: while the dock
+                // collapses, filling left the icons pinned to the static edge and painted
+                // outside it until the whole dock blinked away.
+                width: root.isHorizontal ? parent.width - root.padding * 2 : root.contentThickness - root.padding * 2
+                height: root.isHorizontal ? root.contentThickness - root.padding * 2 : parent.height - root.padding * 2
+                x: root.isHorizontal ? root.padding : (root.position === "left" ? parent.width - width - root.padding : root.padding)
+                y: root.isHorizontal ? (root.position === "top" ? parent.height - height - root.padding : root.padding) : root.padding
 
                 Item {
                     id: launcherButton
@@ -459,7 +470,7 @@ Item {
                     model: DelegateModel {
                         id: visualModel
 
-                        model: DockManager.listModel
+                        model: DockManager.dock(root.screen.name).model
                         delegate: dockDelegate
                     }
                 }
@@ -499,8 +510,11 @@ Item {
         DockItem {
             id: itemDelegate
 
+            screenName: root.screen.name
+
             itemSize: root.itemSize
             iconSize: root.iconSize
+            maxMagnification: Config.dockPanel.magnification ? (Config.dockPanel.maxMagnification ?? 1.0) : 1.0
             recolourIcons: Config.dockPanel.recolourIcons
             showBadges: Config.dockPanel.showBadges
             activeIndicators: Config.dockPanel.activeIndicators
@@ -579,7 +593,7 @@ Item {
     Timer {
         interval: 500
         repeat: true
-        running: root.visible && DockManager.count > 0
+        running: root.visible && DockManager.dock(root.screen.name).count > 0
         onTriggered: root.publishMinimizeGeometry()
     }
 

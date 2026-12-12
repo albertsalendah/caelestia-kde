@@ -42,10 +42,6 @@ Controls.Menu {
             DesktopLayout.viewOptionsRequested(root.screenName, root.attachTo.x, root.attachTo.y);
             return;
         }
-        if (entry.action === "ToggleDesktopIcons") {
-            ContextMenuStore.toggleIcons(root.screenName);
-            return;
-        }
         if (entry.action === "EditWidgets") {
             WidgetEditor.toggle();
             // The menu held the keyboard while it was open, so the desktop has to
@@ -192,11 +188,7 @@ Controls.Menu {
                 root.itemPool[key] = item;
             }
 
-            if (entry.action === "ToggleDesktopIcons") {
-                item.text = Qt.binding(() => root.iconsEnabled ? qsTr("Hide Desktop Icons") : qsTr("Show Desktop Icons"));
-                item.icon = Qt.binding(() => root.iconsEnabled ? "visibility_off" : "visibility");
-                item.visible = true;
-            } else if (entry.action === "Paste") {
+            if (entry.action === "Paste") {
                 item.text = entry.label;
                 item.icon = entry.icon || "content_paste";
                 item.visible = Qt.binding(() => root.iconsShown && DesktopLayout.clipboardHasFiles);
@@ -206,8 +198,8 @@ Controls.Menu {
                 item.visible = Qt.binding(() => root.iconsShown);
             } else if (entry.action === "ArrangeIcons") {
                 item.text = entry.label;
-                item.icon = entry.icon || "sort";
-                item.visible = Qt.binding(() => root.iconsShown);
+                item.icon = entry.icon || "apps";
+                item.visible = true;
             } else {
                 item.text = entry.label;
                 item.icon = entry.icon || "widgets";

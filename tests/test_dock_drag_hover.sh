@@ -18,7 +18,7 @@ target() {
     # target <entry as a JS object> <active address as a JS string>
     local body
     body="$(awk '/function dragTargetAddress\(/ { on = 1 } on { print } on && /^    }$/ { exit }' "$MANAGER" \
-        | sed -E '1s/\(entry: var, activeAddr: string\): string \{/(entry, activeAddr) {/')"
+        | sed -E '1s/\(tile: var, activeAddr: string\): string \{/(tile, activeAddr) {/')"
     node -e "
         $body
         console.log(JSON.stringify(dragTargetAddress($1, $2)));
@@ -49,27 +49,27 @@ test_the_drop_area_starts_the_hover_timer_only_for_drags_from_outside() {
 
     assert_contains "$area" 'const from = drag.source ? drag.source.delegateIndex : undefined;' "a drag from another app has no source: no error, and it is told apart from a reorder"
     assert_contains "$area" 'dragRaiseTimer.restart();' "the hover starts the timer"
-    assert_contains "$area" 'onExited: dragRaiseTimer.stop()' "leaving cancels it"
-    assert_contains "$area" 'if (dropArea.containsDrag)' "the window comes forward only if the drag still rests on the icon"
-    assert_contains "$area" 'DockManager.raiseForDrag(root.modelData);' "the timer raises through the shared helper"
-    assert_contains "$area" 'if (!dropArea.fromOutside)' "a file dropped on an icon does not rewrite the dock order"
+    assert_contains "$area" 'interval: 500' "the window waits half a second, so a drag passing over the dock does not flip windows"
+    assert_contains "$area" 'if (!containsDrag)
+                dragRaiseTimer.stop();' "leaving cancels it (not through onExited: the dock hover relies on that name being unused)"
+    assert_contains "$area" 'DockManager.raiseForDrag(root.tile)' "the timer raises through the shared helper"
+    assert_contains "$area" 'onDropped: dragRaiseTimer.stop()' "a file dropped on an icon only ends the hover: the dock order is not touched"
 }
 
 test_reordering_icons_still_moves_the_model() {
     local area
     area="$(awk '/id: dropArea/ { on = 1 } on { print } on && /^    }$/ { exit }' "$ITEM")"
 
-    assert_contains "$area" 'DockManager.moveItem(from, to);' "the reorder is still there"
+    assert_contains "$area" 'DockManager.moveTile(root.screenName, from, to);' "the reorder is still there"
 }
 
 test_the_raise_goes_through_kwin_when_it_is_the_compositor() {
     local fn
     fn="$(awk '/function raiseForDrag\(/ { on = 1 } on { print } on && /^    }$/ { exit }' "$MANAGER")"
 
-    assert_contains "$fn" 'Kwin.focusWindow(addr);' "the same call a click uses"
-    assert_contains "$fn" 'root.dragTargetAddress(entry, activeAddr)' "the choice is made by the tested function"
-    assert_contains "$fn" 'if (addr === "")
-            return;' "an app with nothing to bring forward is left alone, nothing is focused"
+    assert_contains "$fn" 'dragTargetAddress(tile, activeAddr)' "the choice is made by the tested function"
+    assert_contains "$fn" 'if (addr !== "")
+            Kwin.focusWindow(addr);' "an app with nothing to bring forward is left alone, nothing is focused"
 }
 
 run_tests

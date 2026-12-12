@@ -7,6 +7,7 @@ import Quickshell.Services.SystemTray
 import Caelestia.Config
 import qs.components
 import qs.services as QsServices
+import qs.modules.clipboard as ClipboardPanel
 
 // Aliased on purpose: qs.services declares singletons named after some of the
 // popouts this file instantiates (Weather, Audio), and an unqualified import
@@ -303,13 +304,6 @@ Item {
         }
 
         Popout {
-            name: "clipboard"
-            sourceComponent: ClipHistory {
-                popouts: root.popouts
-            }
-        }
-
-        Popout {
             name: "kblayout"
             sourceComponent: KbLayout {
                 popouts: root.popouts
@@ -327,6 +321,13 @@ Item {
         Popout {
             name: "notifications"
             sourceComponent: Notifications {
+                popouts: root.popouts
+            }
+        }
+
+        Popout {
+            name: "clipboard"
+            sourceComponent: ClipboardPanel.Content {
                 popouts: root.popouts
             }
         }
@@ -569,6 +570,8 @@ Item {
 
         opacity: 0
         active: false
+        // Isolate nested clip nodes (e.g. Performance/BatteryTank) while fading out.
+        layer.enabled: popout.opacity > 0 && popout.opacity < 1
 
         states: State {
             name: "active"

@@ -77,6 +77,7 @@ Item {
                     icon: root.getVolumeIcon(value, root.muted)
                     value: root.volume
                     to: GlobalConfig.services.maxVolume
+                    animationMode: Config.osd.sliderAnimation
                     onMoved: Audio.setVolume(value)
                 }
             }
@@ -105,6 +106,7 @@ Item {
                     icon: root.getMicIcon(value, root.sourceMuted)
                     value: root.sourceVolume
                     to: GlobalConfig.services.maxVolume
+                    animationMode: Config.osd.sliderAnimation
                     onMoved: Audio.setSourceVolume(value)
                 }
             }
@@ -135,6 +137,7 @@ Item {
 
                     icon: root.getBrightnessIcon(value)
                     value: root.brightness
+                    animationMode: Config.osd.sliderAnimation
                     onMoved: root.monitor?.setBrightness(value)
                 }
             }

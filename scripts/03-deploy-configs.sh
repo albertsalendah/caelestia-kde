@@ -11,33 +11,34 @@ DOTS_DIR="$SRC_DIR/dots"
 FISH_DIR="$SRC_DIR/dots-extra"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-kde"
 DEPLOYED_DIR="$CACHE_DIR/deployed"
-BACKUP_DIR_FILE="$CACHE_DIR/backup-dir.txt"
+# BACKUP_DIR is the caller's (caelestia-update names one per run); with none, every run
+# takes its own snapshot. Nothing seeds a shared directory: two runs writing the same one
+# would put the second run's snapshot over the first's.
 if [[ -z "${BACKUP_DIR:-}" ]]; then
-    BACKUP_DIR=""
-    if [[ -f "$BACKUP_DIR_FILE" ]]; then
-        BACKUP_DIR="$(cat "$BACKUP_DIR_FILE" 2>/dev/null || true)"
-    fi
-
-    if [[ -n "$BACKUP_DIR" ]]; then
-        case "$BACKUP_DIR" in
-            "$BUNDLE_DIR/backups/"[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9]) ;;
-            "$CACHE_DIR/backups/"[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9]) ;;
-            *) BACKUP_DIR="" ;;
-        esac
-    fi
-
-    if [[ -n "$BACKUP_DIR" ]] && [[ ! -d "$BACKUP_DIR" ]]; then
-        BACKUP_DIR=""
-    fi
-
-    if [[ -z "$BACKUP_DIR" ]]; then
-        if install_is_packaged; then
-            BACKUP_DIR="$CACHE_DIR/backups/$(date +%Y%m%d_%H%M%S)"
-        else
-            BACKUP_DIR="$BUNDLE_DIR/backups/$(date +%Y%m%d_%H%M%S)"
-        fi
+    if install_is_packaged; then
+        BACKUP_DIR="$CACHE_DIR/backups/$(date +%Y%m%d_%H%M%S)"
+    else
+        BACKUP_DIR="$BUNDLE_DIR/backups/$(date +%Y%m%d_%H%M%S)"
     fi
 fi
+
+# Snapshots are only useful as a history, so the ones this project keeps are bounded:
+# an update still leaves the install-time copy and a few more behind it.
+prune_old_snapshots() {
+    local root="${1%/}" keep=5
+    local -a snapshots
+    local index
+
+    [[ -d "$root" ]] || return 0
+    shopt -s nullglob
+    snapshots=( "$root"/[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9] )
+    shopt -u nullglob
+
+    for ((index = 0; index < ${#snapshots[@]} - keep; index++)); do
+        [[ "${snapshots[$index]}" == "${BACKUP_DIR%/}" ]] && continue
+        rm -rf -- "${snapshots[$index]}"
+    done
+}
 
 echo
 echo ""
@@ -46,6 +47,7 @@ echo ""
 
 mkdir -p "$BACKUP_DIR"
 mkdir -p "$DEPLOYED_DIR"
+prune_old_snapshots "$(dirname -- "$BACKUP_DIR")"
 
 if [[ ! -d "$DOTS_DIR" ]] || [[ -z "$(ls -A "$DOTS_DIR" 2>/dev/null)" ]]; then
     if install_is_packaged; then

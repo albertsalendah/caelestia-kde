@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Services.Notifications
 import Caelestia.Config
 import qs.components
+import qs.components.controls
 import qs.components.effects
 import qs.services
 import qs.utils
@@ -24,8 +25,9 @@ StyledRect {
     readonly property list<var> notifs: Notifs.list.filter(n => n.appName === modelData && Notifs.matchesQuery(n, root.filter))
     readonly property list<var> activeNotifs: notifs.filter(n => !n.closed)
     readonly property int notifCount: activeNotifs.length
-    readonly property string image: activeNotifs.find(n => n.image.length > 0)?.image ?? ""
+    readonly property string image: Icons.getNotifImage(activeNotifs.find(n => n.image.length > 0)?.image ?? "")
     readonly property string appIcon: activeNotifs.find(n => n.appIcon.length > 0)?.appIcon ?? ""
+    readonly property string appIconSource: Icons.getNotifAppIcon(root.appIcon)
     readonly property int urgency: {
         if (activeNotifs.find(n => n.urgency === NotificationUrgency.Critical))
             return NotificationUrgency.Critical;
@@ -48,6 +50,17 @@ StyledRect {
         } else if (expanded) {
             props.expandedNotifs.splice(props.expandedNotifs.indexOf(modelData), 1);
         }
+    }
+
+    /// The group's close dismisses what its count covers, without needing a swipe.
+    /// The ids are collected first: closing one re-evaluates the live list the
+    /// group is built from, so iterating it directly skipped the rest.
+    function dismissAll(): void {
+        const targets = [];
+        for (let i = 0; i < root.activeNotifs.length; i++)
+            targets.push(root.activeNotifs[i]);
+        for (const n of targets)
+            n.close();
     }
 
     Component.onDestruction: {
@@ -104,7 +117,7 @@ StyledRect {
 
                 ColouredIcon {
                     implicitSize: Math.round(TokenConfig.sizes.notifs.image * 0.6)
-                    source: Icons.getNotifAppIcon(root.appIcon)
+                    source: root.appIconSource
                     colour: root.urgency === NotificationUrgency.Critical ? Colours.palette.m3onError : root.urgency === NotificationUrgency.Low ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
                     layer.enabled: root.appIcon.endsWith("symbolic")
                 }
@@ -129,7 +142,7 @@ StyledRect {
                     asynchronous: true
                     anchors.centerIn: parent
                     anchors.verticalCenterOffset: sourceComponent === materialIconComp ? 1 : 0
-                    sourceComponent: root.image ? imageComp : root.appIcon ? appIconComp : materialIconComp
+                    sourceComponent: root.image ? imageComp : root.appIconSource ? appIconComp : materialIconComp
                 }
             }
 
@@ -137,7 +150,7 @@ StyledRect {
                 asynchronous: true
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                active: root.appIcon && root.image
+                active: root.appIconSource && root.image
 
                 sourceComponent: StyledRect {
                     implicitWidth: Tokens.sizes.notifs.badge
@@ -149,7 +162,7 @@ StyledRect {
                     ColouredIcon {
                         anchors.centerIn: parent
                         implicitSize: Math.round(Tokens.sizes.notifs.badge * 0.6)
-                        source: Icons.getNotifAppIcon(root.appIcon)
+                        source: root.appIconSource
                         colour: root.urgency === NotificationUrgency.Critical ? Colours.palette.m3onError : root.urgency === NotificationUrgency.Low ? Colours.palette.m3onSurface : Colours.palette.m3onSecondaryContainer
                         layer.enabled: root.appIcon.endsWith("symbolic")
                     }
@@ -233,6 +246,15 @@ StyledRect {
                             }
                         }
                     }
+                }
+
+                IconButton {
+                    type: IconButton.Text
+                    icon: "close"
+                    font: Tokens.font.icon.small
+                    padding: Tokens.padding.extraSmall / 2
+                    accessibleName: qsTr("Dismiss notifications from %1").arg(root.modelData)
+                    onClicked: root.dismissAll()
                 }
             }
 

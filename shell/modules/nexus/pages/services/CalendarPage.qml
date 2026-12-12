@@ -58,7 +58,7 @@ PageBase {
         if (CalendarEvents.updatedAt === 0)
             return qsTr("Not read yet");
 
-        return qsTr("Updated %1 · %2 events ahead").arg(Qt.formatTime(new Date(CalendarEvents.updatedAt), "hh:mm")).arg(CalendarEvents.events.length);
+        return qsTr("Updated %1 · %2 events ahead").arg(new Date(CalendarEvents.updatedAt).toLocaleTimeString(Time.locale, "hh:mm")).arg(CalendarEvents.events.length);
     }
 
     title: qsTr("Calendar")
