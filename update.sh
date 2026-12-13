@@ -63,6 +63,11 @@ ask_yes_no() {
 log_out_now() {
     if [[ -n "${CAELESTIA_LOGOUT_CMD:-}" ]]; then
         eval "$CAELESTIA_LOGOUT_CMD"
+    elif [[ -e "${XDG_RUNTIME_DIR:-/run/user/$UID}/caelestia-session-active" ]] && command -v systemd-run >/dev/null 2>&1; then
+        # The Caelestia session has no org.kde.Shutdown service. Its logout is the one every other
+        # button uses: stop the session target, which closes the apps before KWin. The two seconds
+        # let this script finish and write its result before the terminal it runs in is closed.
+        systemd-run --user --quiet --on-active=2 systemctl --user stop graphical-session.target
     elif command -v qdbus6 >/dev/null 2>&1; then
         qdbus6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logout
     elif command -v qdbus >/dev/null 2>&1; then
