@@ -297,7 +297,9 @@ Open Nexus (`Meta`, then `>Settings`).
   apply it, which rebuilds the boot image and asks for your password (take a Snapper snapshot first)
 - Clipboard (under Utilities): the clipboard history and its panel (Meta+V), as upstream provides them:
   how many entries the history keeps, whether clearing it asks first, and the clipboard icon among the
-  status icons
+  status icons. Images show a thumbnail, and copied files show a thumbnail (or the icon for their kind)
+  and the name of each, in a strip that moves with the mouse wheel over it, by dragging, or with a
+  touchpad swipe
 - Shortcuts: rebind any built-in shortcut, or add a command shortcut
 - Plugins: browse the store, or install a plugin you built yourself
 
