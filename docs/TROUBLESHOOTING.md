@@ -1585,6 +1585,21 @@ update-desktop-database ~/.local/share/applications/
 systemctl --user restart plasma-plasmashell
 ```
 
+### Bluetooth device will not pair
+
+A keyboard, phone or anything else that has to confirm a passkey needs a pairing agent. KDE's lives in
+`kded6`, which the Caelestia session does not run, so the shell has its own: when you start a pairing
+from Nexus -> Bluetooth, a notification appears with the question (confirm the code, type a code on the
+device, allow the device) and its buttons already showing. If none appears:
+
+```bash
+journalctl -b -t bluetoothd --no-pager | grep -E "agent|passkey" | tail     # "No agent available" = the shell's agent is not registered
+journalctl --user -u caelestia-shell.service -b --no-pager | grep -i "bluetoothagent"
+```
+
+A device that is already paired reconnects without the agent. As a way around, `bluetoothctl` with
+`agent KeyboardDisplay`, `default-agent`, `scan on`, `pair <address>`, `trust <address>` pairs by hand.
+
 ## Quick Reference: Common Fixes
 
 | Problem | Quick Fix |

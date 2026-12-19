@@ -58,6 +58,9 @@ QtObject {
     // A notification the shell raised itself. Kept out of the on-disk history:
     // its actions hold live callbacks that would not survive a restart.
     property bool shellRaised
+    // A question the shell asks (a Bluetooth pairing, say) opens with its buttons showing, so the
+    // answer is one click, not an expansion first.
+    property bool startExpanded
     property list<var> actions
 
     /// Only notifications whose sender offered a reply field can be answered.

@@ -170,4 +170,5 @@ ShellRoot {
 
     BatteryMonitor {}
     BluetoothReconnect {}
+    BluetoothPairingPrompts {}
 }

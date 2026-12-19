@@ -53,6 +53,8 @@ qml_module(caelestia-services
         lyrics.cpp
         sessionmanager.cpp
         sessionmanager.hpp
+        bluetoothagent.cpp
+        bluetoothagent.hpp
         discordipc.cpp
         discordipc.hpp
         hyprdevices.cpp

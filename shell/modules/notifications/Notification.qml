@@ -26,7 +26,7 @@ StyledRect {
     readonly property string appIconSource: Icons.getNotifAppIcon(root.modelData?.appIcon ?? "")
     readonly property bool hasAppIcon: root.appIconSource !== ""
     readonly property int nonAnimHeight: appName.height + summary.implicitHeight + (root.expanded ? Tokens.spacing.extraSmall * 2 + body.height + actions.height + actions.anchors.topMargin : Tokens.spacing.extraSmall + bodyPreview.height) + inner.anchors.margins * 2
-    property bool expanded: Config.notifs.openExpanded
+    property bool expanded: Config.notifs.openExpanded || (modelData?.startExpanded ?? false)
     readonly property bool hovered: cardMouse.containsMouse
     // A body that already fits the preview has nothing behind the chevron, so the chevron is
     // only offered when it would actually reveal something.

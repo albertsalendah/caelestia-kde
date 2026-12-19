@@ -114,7 +114,9 @@ Singleton {
             appIcon: params.appIcon ?? "",
             materialIcon: params.materialIcon ?? "",
             actions: params.actions ?? [],
-            resident: params.resident ?? true
+            resident: params.resident ?? true,
+            startExpanded: params.startExpanded ?? false,
+            expireTimeout: params.expireTimeout ?? GlobalConfig.notifs.defaultExpireTimeout
         });
 
         root.registerNotification(comp);
