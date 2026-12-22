@@ -115,9 +115,9 @@ test_step_08_records_the_branch_after_the_revision_when_that_worked() {
     script="$(cat "$REPO_ROOT/scripts/08-build-shell.sh")"
 
     assert_contains "$script" 'lib/update-source.sh' "step 08 must load the function"
-    assert_contains "$script" 'if record_installed_revision "$BUNDLE_DIR" "$HOME/.config/quickshell/caelestia"; then
+    assert_contains "$script" 'if record_installed_revision "$SOURCE_DIR" "$HOME/.config/quickshell/caelestia"; then
     # An install made from a fork follows the branch it was made from.
-    record_fork_branch "$BUNDLE_DIR" "$HOME/.config/quickshell/caelestia" || true
+    record_fork_branch "$SOURCE_DIR" "$HOME/.config/quickshell/caelestia" || true
 fi' "and call it only when the revision was recorded (not for a skipped build)"
 }
 

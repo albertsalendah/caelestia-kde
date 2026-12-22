@@ -15,7 +15,7 @@ line_of() {
 
 test_the_variants_come_right_after_the_dynamic_card_then_light_then_dark() {
     local dynamic variants light dark
-    dynamic="$(line_of 'id: dynamicCard')"
+    dynamic="$(line_of 'title: qsTr("Dynamic")')"
     variants="$(line_of 'id: variantsSection')"
     light="$(line_of 'id: lightSection')"
     dark="$(line_of 'id: darkSection')"

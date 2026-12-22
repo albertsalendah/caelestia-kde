@@ -4,6 +4,13 @@
 set -uo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/skwd-wall.sh"
+
+apply_skwd_drawing_config() {
+    if skwd_wall_binary_present 2>/dev/null; then
+        apply_skwd_wall_config
+    fi
+}
 
 if [[ -n "${CAELESTIA_WALLPAPERS_DIR:-}" ]]; then
     WALLS_DIR="$CAELESTIA_WALLPAPERS_DIR"
@@ -16,21 +23,22 @@ elif command -v xdg-user-dir >/dev/null 2>&1 \
 else
     WALLS_DIR="$HOME/Pictures/Wallpapers"
 fi
-PACK_DIR="$WALLS_DIR/dharmx-digital"
-DEFAULT_IMAGE="$PACK_DIR/a_couple_of_people_standing_on_a_mountain.png"
+PACK_DIR="$WALLS_DIR/caelestia-digital"
+DEFAULT_IMAGE="$PACK_DIR/a_house_in_the_snow.png"
 
 # The shell ships its own wallpaper (shell/assets/wallpaper.webp), which 04-deploy-kde.sh and the
 # shell fall back to, so the pack is an extra: about 100 MB from a third party's repository.
 INSTALL_WALLPAPER_PACK="${INSTALL_WALLPAPER_PACK:-false}"
 if [[ "$INSTALL_WALLPAPER_PACK" != "true" ]]; then
-    skip "Not downloading the wallpaper pack; the bundled wallpaper is the default (set INSTALL_WALLPAPER_PACK=true for dharmx/walls, about 100 MB)."
+    skip "Not downloading the wallpaper pack; the bundled wallpaper is the default (set INSTALL_WALLPAPER_PACK=true for caelestia-kde/wallpaper-collection)."
     exit 0
 fi
 
-info "Downloading wallpaper pack (dharmx/walls digital)..."
+info "Downloading wallpaper pack (caelestia-kde/wallpaper-collection digital)..."
 
 if [[ -d "$PACK_DIR" ]] && [[ -n "$(ls -A "$PACK_DIR" 2>/dev/null)" ]]; then
     ok "Wallpaper pack already present at $PACK_DIR"
+    apply_skwd_drawing_config
     exit 0
 fi
 
@@ -43,7 +51,7 @@ TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 if ! git clone --depth 1 --filter=blob:none --sparse \
-        "https://github.com/dharmx/walls.git" "$TMP_DIR/walls" >/dev/null 2>&1; then
+        "https://github.com/caelestia-kde/wallpaper-collection.git" "$TMP_DIR/walls" >/dev/null 2>&1; then
     warn "Failed to clone the wallpaper repository - skipping pack download."
     exit 0
 fi
@@ -54,7 +62,7 @@ if ! git -C "$TMP_DIR/walls" sparse-checkout set digital >/dev/null 2>&1; then
 fi
 
 mkdir -p "$WALLS_DIR"
-STAGING="$WALLS_DIR/.dharmx-digital.tmp"
+STAGING="$WALLS_DIR/.caelestia-digital.tmp"
 rm -rf "$STAGING"
 mkdir -p "$STAGING"
 
@@ -88,5 +96,7 @@ if [[ -f "$DEFAULT_IMAGE" ]]; then
 else
     warn "Expected default wallpaper missing from the pack: $DEFAULT_IMAGE"
 fi
+
+apply_skwd_drawing_config
 
 exit 0

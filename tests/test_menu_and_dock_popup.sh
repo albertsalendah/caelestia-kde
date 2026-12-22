@@ -41,8 +41,8 @@ test_the_menu_position_goes_through_the_clamp_on_both_axes() {
     local text
     text="$(cat "$MENU")"
 
-    assert_contains "$text" 'return root.clampSpan((pt ? pt.x : 0) + root.marginX, menu.implicitWidth, root.parent.width,' "x is clamped to the width of the top item"
-    assert_contains "$text" 'return root.clampSpan((pt ? pt.y : 0) + root.marginY, menu.implicitHeight, root.parent.height,' "y is clamped to its height"
+    assert_contains "$text" 'return root.clampSpan((pt ? pt.x : 0) + root.marginX, Math.max(menu.implicitWidth, menu.width), root.parent.width,' "x is clamped to the width of the top item"
+    assert_contains "$text" 'return root.clampSpan((pt ? pt.y : 0) + root.marginY, Math.max(menu.implicitHeight, menu.height), root.parent.height,' "y is clamped to its height"
 }
 
 # Without live previews a window card of the dock popup was a big empty box (a large icon on a

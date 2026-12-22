@@ -181,14 +181,14 @@ PROBE_EOF
 test_every_ask_in_a_headless_run_goes_through_the_wrapper() {
     local text
     text="$(cat "$UPDATE")"
-    assert_eq "3" "$(grep -c 'CAELESTIA_ASKPASS:-$(command -v ksshaskpass)' "$UPDATE" || true)" \
-        "the sudo shim, the first ask and the variable the scripts inherit"
-    assert_contains "$text" "use_cached_askpass \"\$(command -v ksshaskpass)\" || true" "the wrapper is set up before the first ask"
+    assert_contains "$text" 'SUDO_ASKPASS="${CAELESTIA_ASKPASS:-$helper}"' "the sudo shim asks through the wrapper"
+    assert_contains "$text" 'askpass_bin="${CAELESTIA_ASKPASS:-$askpass_bin}"' "and so do the first ask and the scripts that inherit it"
+    assert_contains "$text" "use_cached_askpass \"\$askpass_bin\" || true" "the wrapper is set up before the first ask"
     assert_contains "$text" "trap 'release_sudo_answer; " "the answer is revoked when the updater ends"
     assert_contains "$text" 'release_sudo_answer; die "Failed to obtain administrator privileges."' "and when the first ask fails"
     assert_contains "$text" 'release_sudo_answer; die "Failed to obtain administrator privileges."; }
         mark_sudo_answer_good' "and when it works the answer is marked as accepted, which is what lets later asks reuse it"
-    assert_contains "$text" 'if [ "$INTERACTIVE" -eq 0 ] && command -v ksshaskpass &> /dev/null; then
+    assert_contains "$text" 'if [ "$INTERACTIVE" -eq 0 ] && find_trusted_askpass >/dev/null 2>&1; then
     enter_private_keyring "$@"' "only when nobody watches and the graphical dialog is the way to ask"
     local enter args
     enter="$(grep -n 'enter_private_keyring "\$@"' "$UPDATE" | head -1 | cut -d: -f1)"

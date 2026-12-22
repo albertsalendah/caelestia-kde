@@ -9,49 +9,56 @@ import QtQuick
 QtObject {
     readonly property list<var> rows: [
         {
-            label: qsTr("Enabled plugins"),
+            label: qsTr("Plugins"),
+            description: qsTr("%1 installed"),
             section: qsTr("About"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "about"
         },
         {
             label: qsTr("Debug Mode"),
             description: qsTr("Enable verbose debug logging for troubleshooting. Run 'caelestia shell -l' to view."),
             section: qsTr("About"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "about"
         },
         {
             label: qsTr("Export configuration"),
             section: qsTr("About"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "about"
         },
         {
             label: qsTr("Uninstall Caelestia"),
             section: qsTr("About"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "about"
         },
         {
-            label: qsTr("Follow system text size"),
-            description: qsTr("Match the text size set in KDE's settings"),
+            label: qsTr("KDE text size"),
             section: qsTr("Accessibility"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "accessibility"
         },
         {
-            label: qsTr("Font scale"),
-            description: qsTr("Multiplier applied to every piece of text the shell draws"),
+            label: qsTr("Shell font scale"),
+            description: qsTr("Only affects the shell"),
             section: qsTr("Accessibility"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "accessibility"
         },
         {
             label: qsTr("Reduce motion"),
             description: qsTr("Land every animation immediately instead of animating it"),
             section: qsTr("Accessibility"),
-            pageIdx: 7,
+            pageIdx: 5,
+            subPage: "accessibility"
+        },
+        {
+            label: qsTr("KDE accessibility settings"),
+            description: qsTr("Zoom, filters, and their shortcuts"),
+            section: qsTr("Accessibility"),
+            pageIdx: 5,
             subPage: "accessibility"
         },
         {
@@ -103,109 +110,109 @@ QtObject {
         {
             label: qsTr("Ollama"),
             section: qsTr("AI Assistant"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "ai"
         },
         {
             label: qsTr("Download Ollama"),
             section: qsTr("AI Assistant"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "ai"
         },
         {
             label: qsTr("Claude Code"),
             description: qsTr("Uses the Claude CLI and your Claude login"),
             section: qsTr("AI Assistant"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "ai"
         },
         {
             label: qsTr("Let the CLI run its own tools"),
             description: qsTr("Off by default; the assistant's own tools do not need it"),
             section: qsTr("AI Assistant"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "ai"
         },
         {
             label: qsTr("Claude API"),
             description: qsTr("Pay-per-token API with an Anthropic key"),
             section: qsTr("AI Assistant"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "ai"
         },
         {
-            label: qsTr("OpenAI (ChatGPT)"),
+            label: qsTr("OpenAI"),
             description: qsTr("Pay-per-token API with an OpenAI key"),
             section: qsTr("AI Assistant"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "ai"
         },
         {
             label: qsTr("Gemini"),
             description: qsTr("Google's OpenAI-compatible endpoint"),
             section: qsTr("AI Assistant"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "ai"
         },
         {
             label: qsTr("OpenRouter"),
             description: qsTr("One key for models from multiple vendors"),
             section: qsTr("AI Assistant"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "ai"
         },
         {
             label: qsTr("opencode Zen"),
             description: qsTr("Pay per token; no subscription"),
             section: qsTr("AI Assistant"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "ai"
         },
         {
             label: qsTr("opencode Go"),
             description: qsTr("Monthly subscription; shares Zen's key"),
             section: qsTr("AI Assistant"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "ai"
         },
         {
             label: qsTr("Cheaper Inference"),
             description: qsTr("OpenAI-compatible gateway; one key for models from multiple vendors"),
             section: qsTr("AI Assistant"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "ai"
         },
         {
             label: qsTr("Log in to selected account"),
             section: qsTr("AI Assistant"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "ai"
         },
         {
             label: qsTr("Add another account & log in"),
             section: qsTr("AI Assistant"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "ai"
         },
         {
             label: qsTr("Show News tab"),
             description: qsTr("Show the News tab in the sidebar"),
             section: qsTr("AI Assistant"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "ai"
         },
         {
-            label: qsTr("Show Caelestia Mode"),
+            label: qsTr("Show Caelestia mode"),
             description: qsTr("Show the Caelestia Mode toggle at the bottom of notifications"),
             section: qsTr("AI Assistant"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "ai"
         },
         {
             label: qsTr("Save chat history"),
             description: qsTr("Keep conversations between sessions; the sidebar's clear button removes what was already saved"),
             section: qsTr("AI Assistant"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "ai"
         },
         {
@@ -227,22 +234,8 @@ QtObject {
             subPage: "appInfo"
         },
         {
-            label: qsTr("Font"),
-            description: qsTr("Used by every text style in the shell"),
-            section: qsTr("Theme & Effects"),
-            pageIdx: 0,
-            subPage: "appearance"
-        },
-        {
-            label: qsTr("Monospace font"),
-            description: qsTr("Used by code, terminal previews and fixed width labels"),
-            section: qsTr("Theme & Effects"),
-            pageIdx: 0,
-            subPage: "appearance"
-        },
-        {
-            label: qsTr("Bezel mode (Pitch black)"),
-            description: qsTr("Make the shell pitch black to blend with display bezels"),
+            label: qsTr("Bezel blend"),
+            description: qsTr("Paint the shell pure black so it disappears into the display bezel"),
             section: qsTr("Theme & Effects"),
             pageIdx: 0,
             subPage: "appearance"
@@ -262,59 +255,26 @@ QtObject {
         },
         {
             label: qsTr("Layers opacity"),
-            description: qsTr("Requires shell restart"),
             section: qsTr("Theme & Effects"),
             pageIdx: 0,
             subPage: "appearance"
         },
         {
-            label: qsTr("Background Blur"),
+            label: qsTr("Background blur"),
             section: qsTr("Theme & Effects"),
             pageIdx: 0,
             subPage: "appearance"
         },
         {
-            label: qsTr("High Quality Blur Masks"),
-            description: qsTr("Disable this to use high performance Wayland/KWin blur"),
+            label: qsTr("High quality blur masks"),
+            description: qsTr("Off uses KWin's faster blur"),
             section: qsTr("Theme & Effects"),
             pageIdx: 0,
             subPage: "appearance"
         },
         {
-            label: qsTr("Blur Corner Quality"),
-            description: qsTr("Increasing this can cause lags! Requires shell restart"),
-            section: qsTr("Theme & Effects"),
-            pageIdx: 0,
-            subPage: "appearance"
-        },
-        {
-            label: qsTr("Follow system text size"),
-            description: qsTr("Match the text size set in KDE's settings"),
-            section: qsTr("Theme & Effects"),
-            pageIdx: 0,
-            subPage: "appearance"
-        },
-        {
-            label: qsTr("Font scale"),
-            section: qsTr("Theme & Effects"),
-            pageIdx: 0,
-            subPage: "appearance"
-        },
-        {
-            label: qsTr("Spacing scale"),
-            section: qsTr("Theme & Effects"),
-            pageIdx: 0,
-            subPage: "appearance"
-        },
-        {
-            label: qsTr("Padding scale"),
-            section: qsTr("Theme & Effects"),
-            pageIdx: 0,
-            subPage: "appearance"
-        },
-        {
-            label: qsTr("Enable animations"),
-            description: qsTr("Toggle fluid animations across the shell"),
+            label: qsTr("Animations"),
+            description: qsTr("Animate the shell's surfaces as they open, move and close"),
             section: qsTr("Theme & Effects"),
             pageIdx: 0,
             subPage: "appearance"
@@ -327,15 +287,15 @@ QtObject {
             subPage: "appearance"
         },
         {
-            label: qsTr("Animation speed scale"),
-            description: qsTr("Speed multiplier applied to all animation durations"),
+            label: qsTr("Animation speed"),
+            description: qsTr("Multiplier applied to every animation duration"),
             section: qsTr("Theme & Effects"),
             pageIdx: 0,
             subPage: "appearance"
         },
         {
             label: qsTr("Border thickness"),
-            description: qsTr("Thickness of the shell border in pixels. Set to 0 for a borderless look"),
+            description: qsTr("Pixels. Set to 0 for a borderless look"),
             section: qsTr("Theme & Effects"),
             pageIdx: 0,
             subPage: "appearance"
@@ -361,7 +321,13 @@ QtObject {
         },
         {
             label: qsTr("Corner radius scale"),
-            description: qsTr("Multiplies the shell's corner rounding"),
+            description: qsTr("Multiplies the shell and window corner rounding"),
+            section: qsTr("Theme & Effects"),
+            pageIdx: 0,
+            subPage: "appearance"
+        },
+        {
+            label: qsTr("Rounded window corners"),
             section: qsTr("Theme & Effects"),
             pageIdx: 0,
             subPage: "appearance"
@@ -373,7 +339,7 @@ QtObject {
             subPage: "appearance"
         },
         {
-            label: qsTr("Force System Defaults (xdg-open)"),
+            label: qsTr("Force system defaults"),
             description: qsTr("Override applications to use KDE system defaults"),
             section: qsTr("Apps"),
             pageIdx: 6,
@@ -381,6 +347,7 @@ QtObject {
         },
         {
             label: qsTr("All apps"),
+            description: qsTr("Browse installed apps, set favorites and hidden"),
             section: qsTr("Apps"),
             pageIdx: 6,
             subPage: "apps"
@@ -396,83 +363,79 @@ QtObject {
             label: qsTr("Enable rich presence"),
             description: qsTr("Broadcast custom presence to Vesktop"),
             section: qsTr("Discord Rich Presence"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "arpc"
         },
         {
             label: qsTr("Auto-detect Steam games"),
             description: qsTr("Automatically broadcast running Steam games"),
             section: qsTr("Discord Rich Presence"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "arpc"
         },
         {
             label: qsTr("Broadcast Caelestia info"),
             description: qsTr("Broadcast shell uptime and system info"),
             section: qsTr("Discord Rich Presence"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "arpc"
         },
         {
             label: qsTr("Clear when idle"),
             section: qsTr("Discord Rich Presence"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "arpc"
         },
         {
             label: qsTr("Enable manual override"),
             description: qsTr("Force broadcast this custom presence and ignore all other apps"),
             section: qsTr("Discord Rich Presence"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "arpc"
         },
         {
             label: qsTr("Output"),
             section: qsTr("Audio"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "audio"
         },
         {
             label: qsTr("Muted"),
             section: qsTr("Audio"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "audio"
         },
         {
-            label: qsTr("Show Inactive Devices"),
+            label: qsTr("Show inactive devices"),
             section: qsTr("Audio"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "audio"
         },
         {
             label: qsTr("Input"),
             section: qsTr("Audio"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "audio"
         },
         {
             label: qsTr("App volumes"),
             section: qsTr("Audio"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "audio"
         },
         {
             label: qsTr("Sounds"),
+            description: qsTr("Notification and feedback sounds"),
             section: qsTr("Audio"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "audio"
         },
         {
             label: qsTr("Muted notification apps"),
+            description: qsTr("Applications that send nothing, or send without a sound"),
             section: qsTr("Audio"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "audio"
-        },
-        {
-            label: qsTr("Add an application"),
-            section: qsTr("Startup Applications"),
-            pageIdx: 7,
-            subPage: "startup"
         },
         {
             label: qsTr("Enable component"),
@@ -544,7 +507,6 @@ QtObject {
         },
         {
             label: qsTr("Show icon"),
-            description: qsTr("Add a seconds line to the clock"),
             section: qsTr("Clock"),
             pageIdx: 2,
             subPage: "barClock"
@@ -565,62 +527,6 @@ QtObject {
         },
         {
             label: qsTr("Enable component"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "barDock"
-        },
-        {
-            label: qsTr("Icon size"),
-            description: qsTr("Size of app icons in the dock"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "barDock"
-        },
-        {
-            label: qsTr("Launcher button"),
-            description: qsTr("Pin a launcher tile to the start of the dock"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "barDock"
-        },
-        {
-            label: qsTr("Recolor icons"),
-            description: qsTr("Recolor application icons using the system theme"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "barDock"
-        },
-        {
-            label: qsTr("Show app badges"),
-            description: qsTr("Show the count, progress and urgency an app publishes for its dock icon"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "barDock"
-        },
-        {
-            label: qsTr("Filter by current desktop"),
-            description: qsTr("Only show applications and windows belonging to the active virtual desktop"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "barDock"
-        },
-        {
-            label: qsTr("Launch animation style"),
-            description: qsTr("Animation or indicator style when an application is launching"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "barDock"
-        },
-        {
-            label: qsTr("Window grouping"),
-            description: qsTr("How windows of one app share a dock icon: grouped, pinned icon holds the first window only, or every window on its own icon"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "barDock"
-        },
-        {
-            label: qsTr("Preview window on desktop"),
-            description: qsTr("Highlight and show the window itself on the workspace while hovering over dock previews"),
             section: qsTr("Dock"),
             pageIdx: 2,
             subPage: "barDock"
@@ -678,7 +584,7 @@ QtObject {
             subPage: "barGreeter"
         },
         {
-            label: qsTr("Morning Greeting Text"),
+            label: qsTr("Morning greeting"),
             section: qsTr("Greeter"),
             pageIdx: 2,
             subPage: "barGreeter"
@@ -696,7 +602,7 @@ QtObject {
             subPage: "barGreeter"
         },
         {
-            label: qsTr("Afternoon Greeting Text"),
+            label: qsTr("Afternoon greeting"),
             section: qsTr("Greeter"),
             pageIdx: 2,
             subPage: "barGreeter"
@@ -714,7 +620,7 @@ QtObject {
             subPage: "barGreeter"
         },
         {
-            label: qsTr("Evening Greeting Text"),
+            label: qsTr("Evening greeting"),
             section: qsTr("Greeter"),
             pageIdx: 2,
             subPage: "barGreeter"
@@ -732,7 +638,7 @@ QtObject {
             subPage: "barGreeter"
         },
         {
-            label: qsTr("Night Greeting Text"),
+            label: qsTr("Night greeting"),
             section: qsTr("Greeter"),
             pageIdx: 2,
             subPage: "barGreeter"
@@ -752,27 +658,29 @@ QtObject {
             subPage: "barGreeter"
         },
         {
-            label: qsTr("Slideshow Greeting Text"),
-            description: qsTr("Optional custom text on bar, supports {user}"),
+            label: qsTr("Slideshow greeting"),
+            description: qsTr("Custom text in the bar; supports {user}"),
             section: qsTr("Greeter"),
             pageIdx: 2,
             subPage: "barGreeter"
         },
         {
-            label: qsTr("Slideshow Greeting Icon"),
+            label: qsTr("Slideshow greeting icon"),
             description: qsTr("Material icon name for the bar widget"),
             section: qsTr("Greeter"),
             pageIdx: 2,
             subPage: "barGreeter"
         },
         {
-            label: qsTr("Add Media Folder"),
+            label: qsTr("Add media folder"),
+            description: qsTr("Select a folder containing images, GIFs, or videos"),
             section: qsTr("Greeter"),
             pageIdx: 2,
             subPage: "barGreeter"
         },
         {
-            label: qsTr("Add Media File"),
+            label: qsTr("Add media file"),
+            description: qsTr("Select specific image, GIF, or video file to include"),
             section: qsTr("Greeter"),
             pageIdx: 2,
             subPage: "barGreeter"
@@ -792,20 +700,6 @@ QtObject {
             subPage: "barMedia"
         },
         {
-            label: qsTr("Show visualiser"),
-            description: qsTr("Display animated frequency bars next to the title"),
-            section: qsTr("Media"),
-            pageIdx: 2,
-            subPage: "barMedia"
-        },
-        {
-            label: qsTr("Inverted text direction"),
-            description: qsTr("Rotate the title the opposite way when the bar is vertical"),
-            section: qsTr("Media"),
-            pageIdx: 2,
-            subPage: "barMedia"
-        },
-        {
             label: qsTr("Auto-hide"),
             description: qsTr("Hide the widget when no media source is available"),
             section: qsTr("Media"),
@@ -814,7 +708,14 @@ QtObject {
         },
         {
             label: qsTr("Show title"),
-            description: qsTr("Show the track title in the bar, otherwise show an icon"),
+            description: qsTr("Show the track title and source in the horizontal bar"),
+            section: qsTr("Media"),
+            pageIdx: 2,
+            subPage: "barMedia"
+        },
+        {
+            label: qsTr("Show controls"),
+            description: qsTr("Show previous, play/pause, and next buttons in the bar"),
             section: qsTr("Media"),
             pageIdx: 2,
             subPage: "barMedia"
@@ -864,97 +765,97 @@ QtObject {
         {
             label: qsTr("Enable per-element offsets"),
             description: qsTr("Customize preview scale and font for each popout type"),
-            section: qsTr("Per Element Scaling Offset"),
+            section: qsTr("Per-element scaling offset"),
             pageIdx: 2,
             subPage: "barPreviewScales"
         },
         {
             label: qsTr("Greeter"),
-            section: qsTr("Per Element Scaling Offset"),
+            section: qsTr("Per-element scaling offset"),
             pageIdx: 2,
             subPage: "barPreviewScales"
         },
         {
             label: qsTr("App menu"),
-            section: qsTr("Per Element Scaling Offset"),
+            section: qsTr("Per-element scaling offset"),
             pageIdx: 2,
             subPage: "barPreviewScales"
         },
         {
             label: qsTr("Audio"),
-            section: qsTr("Per Element Scaling Offset"),
+            section: qsTr("Per-element scaling offset"),
             pageIdx: 2,
             subPage: "barPreviewScales"
         },
         {
             label: qsTr("Battery"),
-            section: qsTr("Per Element Scaling Offset"),
+            section: qsTr("Per-element scaling offset"),
             pageIdx: 2,
             subPage: "barPreviewScales"
         },
         {
             label: qsTr("Bluetooth"),
-            section: qsTr("Per Element Scaling Offset"),
+            section: qsTr("Per-element scaling offset"),
             pageIdx: 2,
             subPage: "barPreviewScales"
         },
         {
             label: qsTr("Clock"),
-            section: qsTr("Per Element Scaling Offset"),
+            section: qsTr("Per-element scaling offset"),
             pageIdx: 2,
             subPage: "barPreviewScales"
         },
         {
             label: qsTr("Dock"),
-            section: qsTr("Per Element Scaling Offset"),
+            section: qsTr("Per-element scaling offset"),
             pageIdx: 2,
             subPage: "barPreviewScales"
         },
         {
             label: qsTr("GitHub"),
-            section: qsTr("Per Element Scaling Offset"),
+            section: qsTr("Per-element scaling offset"),
             pageIdx: 2,
             subPage: "barPreviewScales"
         },
         {
             label: qsTr("Lock status"),
-            section: qsTr("Per Element Scaling Offset"),
+            section: qsTr("Per-element scaling offset"),
             pageIdx: 2,
             subPage: "barPreviewScales"
         },
         {
             label: qsTr("Network"),
-            section: qsTr("Per Element Scaling Offset"),
+            section: qsTr("Per-element scaling offset"),
             pageIdx: 2,
             subPage: "barPreviewScales"
         },
         {
             label: qsTr("Notifications"),
-            section: qsTr("Per Element Scaling Offset"),
+            section: qsTr("Per-element scaling offset"),
             pageIdx: 2,
             subPage: "barPreviewScales"
         },
         {
             label: qsTr("Peripheral battery"),
-            section: qsTr("Per Element Scaling Offset"),
+            section: qsTr("Per-element scaling offset"),
             pageIdx: 2,
             subPage: "barPreviewScales"
         },
         {
             label: qsTr("Tray menu"),
-            section: qsTr("Per Element Scaling Offset"),
+            section: qsTr("Per-element scaling offset"),
             pageIdx: 2,
             subPage: "barPreviewScales"
         },
         {
             label: qsTr("Wireless password"),
-            section: qsTr("Per Element Scaling Offset"),
+            section: qsTr("Per-element scaling offset"),
             pageIdx: 2,
             subPage: "barPreviewScales"
         },
         {
             label: qsTr("Now playing"),
-            section: qsTr("Per Element Scaling Offset"),
+            section: qsTr("Per-element scaling offset"),
             pageIdx: 2,
             subPage: "barPreviewScales"
         },
@@ -981,6 +882,7 @@ QtObject {
         },
         {
             label: qsTr("Toggle & rearrange"),
+            description: qsTr("Rearranging moved to Toggle & rearrange"),
             section: qsTr("Status icons"),
             pageIdx: 2,
             subPage: "barStatusIcons"
@@ -1000,7 +902,15 @@ QtObject {
             subPage: "barTray"
         },
         {
+            label: qsTr("Collapse extra icons into the box"),
+            description: qsTr("Icons marked In box wait in the tray box. When off, every shown icon stays on the bar."),
+            section: qsTr("Tray"),
+            pageIdx: 2,
+            subPage: "barTray"
+        },
+        {
             label: qsTr("Background"),
+            description: qsTr("Draw a pill behind the tray box and its icons"),
             section: qsTr("Tray"),
             pageIdx: 2,
             subPage: "barTray"
@@ -1012,15 +922,7 @@ QtObject {
             subPage: "barTray"
         },
         {
-            label: qsTr("Compact"),
-            description: qsTr("Show the tray menu popout when hovering"),
-            section: qsTr("Tray"),
-            pageIdx: 2,
-            subPage: "barTray"
-        },
-        {
             label: qsTr("Popout on hover"),
-            description: qsTr("Show the tray menu popout when hovering"),
             section: qsTr("Tray"),
             pageIdx: 2,
             subPage: "barTray"
@@ -1033,6 +935,7 @@ QtObject {
         },
         {
             label: qsTr("Turn on update checking"),
+            description: qsTr("Periodic checks and the indicator are off"),
             section: qsTr("Updates"),
             pageIdx: 2,
             subPage: "barUpdates"
@@ -1046,6 +949,7 @@ QtObject {
         },
         {
             label: qsTr("Location"),
+            description: qsTr("Set the weather location"),
             section: qsTr("Weather"),
             pageIdx: 2,
             subPage: "barWeather"
@@ -1071,7 +975,6 @@ QtObject {
         },
         {
             label: qsTr("Occupied background"),
-            description: qsTr("Draw each workspace as a material shape or as its number"),
             section: qsTr("Workspaces"),
             pageIdx: 2,
             subPage: "barWorkspaces"
@@ -1139,144 +1042,114 @@ QtObject {
         {
             label: qsTr("Name"),
             section: qsTr("Calendar"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "calendar"
         },
         {
             label: qsTr("iCal address"),
             section: qsTr("Calendar"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "calendar"
         },
         {
             label: qsTr("Look ahead"),
             description: qsTr("How far the agenda and the calendar popout look for events"),
             section: qsTr("Calendar"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "calendar"
         },
         {
             label: qsTr("Default clipboard"),
             description: qsTr("Which clipboard panel Meta+V opens"),
             section: qsTr("Clipboard"),
-            pageIdx: 5,
+            pageIdx: 2,
             subPage: "clipboard"
         },
         {
             label: qsTr("Bar status icon"),
             description: qsTr("Show the clipboard icon in the bar status pill"),
             section: qsTr("Clipboard"),
-            pageIdx: 5,
+            pageIdx: 2,
             subPage: "clipboard"
         },
         {
             label: qsTr("Max clipboard entries"),
             description: qsTr("Number of copied items kept in history"),
             section: qsTr("Clipboard"),
-            pageIdx: 5,
+            pageIdx: 2,
             subPage: "clipboard"
         },
         {
             label: qsTr("Confirm clear"),
             description: qsTr("Ask before clearing the clipboard history"),
             section: qsTr("Clipboard"),
-            pageIdx: 5,
+            pageIdx: 2,
             subPage: "clipboard"
         },
         {
-            label: qsTr("Enabled"),
-            description: qsTr("Reveal when the cursor reaches the screen edge"),
+            label: qsTr("Size"),
+            description: qsTr("In pixels; a theme uses its nearest available size"),
+            section: qsTr("Cursor"),
+            pageIdx: 0,
+            subPage: "cursor"
+        },
+        {
+            label: qsTr("Enable Tab"),
             section: qsTr("Dashboard"),
             pageIdx: 2,
             subPage: "dashboard"
         },
         {
-            label: qsTr("Show on hover"),
-            description: qsTr("Reveal when the cursor reaches the screen edge"),
-            section: qsTr("Dashboard"),
-            pageIdx: 2,
-            subPage: "dashboard"
-        },
-        {
-            label: qsTr("Dashboard profile picture shape"),
-            description: qsTr("Choose the shape of the profile picture on the dashboard"),
+            label: qsTr("Profile picture shape"),
             section: qsTr("Dashboard"),
             pageIdx: 2,
             subPage: "dashboard"
         },
         {
             label: qsTr("Show clock seconds"),
-            description: qsTr("Display seconds below the clock in the dashboard"),
             section: qsTr("Dashboard"),
             pageIdx: 2,
             subPage: "dashboard"
         },
         {
-            label: qsTr("Dashboard"),
+            label: qsTr("Media player flair"),
             section: qsTr("Dashboard"),
             pageIdx: 2,
             subPage: "dashboard"
         },
         {
-            label: qsTr("Media"),
+            label: qsTr("Recolor custom media"),
             section: qsTr("Dashboard"),
             pageIdx: 2,
             subPage: "dashboard"
         },
         {
-            label: qsTr("Performance"),
+            label: qsTr("Media file"),
             section: qsTr("Dashboard"),
             pageIdx: 2,
             subPage: "dashboard"
         },
         {
-            label: qsTr("Weather"),
+            label: qsTr("Welcome message"),
             section: qsTr("Dashboard"),
             pageIdx: 2,
             subPage: "dashboard"
         },
         {
-            label: qsTr("Notes"),
+            label: qsTr("Welcome message text"),
             section: qsTr("Dashboard"),
             pageIdx: 2,
             subPage: "dashboard"
         },
         {
-            label: qsTr("Terminal"),
-            description: qsTr("Apply system theme colors to the media GIF"),
+            label: qsTr("Glow opacity"),
             section: qsTr("Dashboard"),
             pageIdx: 2,
             subPage: "dashboard"
         },
         {
-            label: qsTr("Recolor media GIF"),
-            description: qsTr("Apply system theme colors to the media GIF"),
-            section: qsTr("Dashboard"),
-            pageIdx: 2,
-            subPage: "dashboard"
-        },
-        {
-            label: qsTr("Use material shapes"),
-            description: qsTr("Replace the media GIF with audio-reactive material shapes"),
-            section: qsTr("Dashboard"),
-            pageIdx: 2,
-            subPage: "dashboard"
-        },
-        {
-            label: qsTr("Ambient color mode"),
-            section: qsTr("Dashboard"),
-            pageIdx: 2,
-            subPage: "dashboard"
-        },
-        {
-            label: qsTr("Ambient glow opacity"),
-            section: qsTr("Dashboard"),
-            pageIdx: 2,
-            subPage: "dashboard"
-        },
-        {
-            label: qsTr("Welcome splash"),
-            description: qsTr("Show a welcome message on the dashboard"),
+            label: qsTr("Update interval"),
+            description: qsTr("Milliseconds"),
             section: qsTr("Dashboard"),
             pageIdx: 2,
             subPage: "dashboard"
@@ -1318,39 +1191,50 @@ QtObject {
             subPage: "dashboard"
         },
         {
+            label: qsTr("Show on hover"),
+            description: qsTr("Reveal when the cursor reaches the screen edge"),
+            section: qsTr("Dashboard settings"),
+            pageIdx: 2,
+            subPage: "dashboardSettings"
+        },
+        {
             label: qsTr("Hover trigger depth"),
             description: qsTr("Distance in from the screen edge that opens the dashboard"),
-            section: qsTr("Dashboard"),
+            section: qsTr("Dashboard settings"),
             pageIdx: 2,
-            subPage: "dashboard"
+            subPage: "dashboardSettings"
         },
         {
             label: qsTr("Hover trigger width"),
             description: qsTr("How much of the top edge opens the dashboard, as a percentage of its width"),
-            section: qsTr("Dashboard"),
+            section: qsTr("Dashboard settings"),
             pageIdx: 2,
-            subPage: "dashboard"
+            subPage: "dashboardSettings"
         },
         {
             label: qsTr("Drag threshold"),
             description: qsTr("Pixels dragged before the dashboard opens"),
-            section: qsTr("Dashboard"),
+            section: qsTr("Dashboard settings"),
             pageIdx: 2,
-            subPage: "dashboard"
+            subPage: "dashboardSettings"
         },
         {
-            label: qsTr("Media refresh"),
-            description: qsTr("How often the media position updates (ms)"),
-            section: qsTr("Dashboard"),
+            label: qsTr("Weather"),
+            section: qsTr("Dashboard settings"),
             pageIdx: 2,
-            subPage: "dashboard"
+            subPage: "dashboardSettings"
         },
         {
-            label: qsTr("System stats refresh"),
-            description: qsTr("CPU, memory and GPU update interval (seconds)"),
-            section: qsTr("Dashboard"),
+            label: qsTr("Notes"),
+            section: qsTr("Dashboard settings"),
             pageIdx: 2,
-            subPage: "dashboard"
+            subPage: "dashboardSettings"
+        },
+        {
+            label: qsTr("Terminal"),
+            section: qsTr("Dashboard settings"),
+            pageIdx: 2,
+            subPage: "dashboardSettings"
         },
         {
             label: qsTr("Invert colors"),
@@ -1384,8 +1268,8 @@ QtObject {
             subPage: "desktopAddons"
         },
         {
-            label: qsTr("Centre gap"),
-            description: qsTr("Space left between the two halves of the visualiser"),
+            label: qsTr("Center gap"),
+            description: qsTr("Space left between the two halves of the visualizer"),
             section: qsTr("Desktop Addons"),
             pageIdx: 1,
             subPage: "desktopAddons"
@@ -1433,14 +1317,14 @@ QtObject {
             subPage: "desktopAddons"
         },
         {
-            label: qsTr("Show Desktop Icons"),
+            label: qsTr("Show desktop icons"),
             description: qsTr("Enable icons for Caelestia desktop"),
             section: qsTr("Desktop"),
             pageIdx: 1,
             subPage: "desktop"
         },
         {
-            label: qsTr("Material You Icons"),
+            label: qsTr("Material You icons"),
             description: qsTr("Override the KDE icon theme for desktop icons only"),
             section: qsTr("Desktop"),
             pageIdx: 1,
@@ -1448,7 +1332,7 @@ QtObject {
         },
         {
             label: qsTr("Vibrant Icons"),
-            description: qsTr("Boost saturation of Material You icons for extra vibrancy"),
+            description: qsTr("Sets icon saturation to the Icon Vibrancy slider below"),
             section: qsTr("Desktop"),
             pageIdx: 1,
             subPage: "desktop"
@@ -1461,14 +1345,14 @@ QtObject {
             subPage: "desktop"
         },
         {
-            label: qsTr("Desktop Icon Size"),
+            label: qsTr("Desktop icon size"),
             description: qsTr("Ctrl+scroll on the desktop also changes it"),
             section: qsTr("Desktop"),
             pageIdx: 1,
             subPage: "desktop"
         },
         {
-            label: qsTr("Arrange Icons Automatically"),
+            label: qsTr("Arrange icons automatically"),
             description: qsTr("Keep desktop icons packed; dragging one reorders the rest"),
             section: qsTr("Desktop"),
             pageIdx: 1,
@@ -1478,56 +1362,164 @@ QtObject {
             label: qsTr("Enabled"),
             description: qsTr("Turn this monitor on or off"),
             section: qsTr("Display"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "displays"
         },
         {
             label: qsTr("Primary monitor"),
             description: qsTr("The main display"),
             section: qsTr("Display"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "displays"
         },
         {
             label: qsTr("Copy the primary monitor"),
             description: qsTr("Show the same picture instead of extending the desktop"),
             section: qsTr("Display"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "displays"
         },
         {
             label: qsTr("Resolution"),
             section: qsTr("Display"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "displays"
         },
         {
             label: qsTr("Refresh rate"),
             section: qsTr("Display"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "displays"
         },
         {
             label: qsTr("Scale"),
             section: qsTr("Display"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "displays"
         },
         {
             label: qsTr("Orientation"),
             section: qsTr("Display"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "displays"
         },
         {
             label: qsTr("Brightness"),
             section: qsTr("Display"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "displays"
         },
         {
-            label: qsTr("Enable dock panel"),
-            description: qsTr("Standalone dock panel; different from bar's dock component."),
+            label: qsTr("Window grouping"),
+            section: qsTr("Dock"),
+            pageIdx: 2,
+            subPage: "dockPanel"
+        },
+        {
+            label: qsTr("Filter by current desktop"),
+            section: qsTr("Dock"),
+            pageIdx: 2,
+            subPage: "dockPanel"
+        },
+        {
+            label: qsTr("Show apps from all monitors"),
+            section: qsTr("Dock"),
+            pageIdx: 2,
+            subPage: "dockPanel"
+        },
+        {
+            label: qsTr("Preview on hover"),
+            section: qsTr("Dock"),
+            pageIdx: 2,
+            subPage: "dockPanel"
+        },
+        {
+            label: qsTr("Preview window on desktop"),
+            section: qsTr("Dock"),
+            pageIdx: 2,
+            subPage: "dockPanel"
+        },
+        {
+            label: qsTr("Icon size"),
+            section: qsTr("Dock"),
+            pageIdx: 2,
+            subPage: "dockPanel"
+        },
+        {
+            label: qsTr("Show app launcher icon"),
+            section: qsTr("Dock"),
+            pageIdx: 2,
+            subPage: "dockPanel"
+        },
+        {
+            label: qsTr("Icon magnification on hover"),
+            section: qsTr("Dock"),
+            pageIdx: 2,
+            subPage: "dockPanel"
+        },
+        {
+            label: qsTr("Maximum magnification"),
+            section: qsTr("Dock"),
+            pageIdx: 2,
+            subPage: "dockPanel"
+        },
+        {
+            label: qsTr("Launch animation style"),
+            section: qsTr("Dock"),
+            pageIdx: 2,
+            subPage: "dockPanel"
+        },
+        {
+            label: qsTr("Running indicator style"),
+            section: qsTr("Dock"),
+            pageIdx: 2,
+            subPage: "dockPanel"
+        },
+        {
+            label: qsTr("Show unread badges"),
+            section: qsTr("Dock"),
+            pageIdx: 2,
+            subPage: "dockPanel"
+        },
+        {
+            label: qsTr("Recolor icons"),
+            section: qsTr("Dock"),
+            pageIdx: 2,
+            subPage: "dockPanel"
+        },
+        {
+            label: qsTr("Show labels"),
+            section: qsTr("Dock"),
+            pageIdx: 2,
+            subPage: "dockPanel"
+        },
+        {
+            label: qsTr("Label size"),
+            section: qsTr("Dock"),
+            pageIdx: 2,
+            subPage: "dockPanel"
+        },
+        {
+            label: qsTr("Fixed label width"),
+            section: qsTr("Dock"),
+            pageIdx: 2,
+            subPage: "dockPanel"
+        },
+        {
+            label: qsTr("Label width"),
+            section: qsTr("Dock"),
+            pageIdx: 2,
+            subPage: "dockPanel"
+        },
+        {
+            label: qsTr("Maximum label width"),
+            section: qsTr("Dock"),
+            pageIdx: 2,
+            subPage: "dockPanel"
+        },
+        {
+            label: qsTr("Sync pinned apps"),
+            description: qsTr("Share the same pinned applications list between Dock Panel and Bar Dock"),
             section: qsTr("Dock"),
             pageIdx: 2,
             subPage: "dockPanel"
@@ -1535,233 +1527,114 @@ QtObject {
         {
             label: qsTr("Screen edge"),
             description: qsTr("Position of the floating dock on the screen"),
-            section: qsTr("Dock"),
+            section: qsTr("Dock panel settings"),
             pageIdx: 2,
-            subPage: "dockPanel"
+            subPage: "dockPanelSettings"
         },
         {
             label: qsTr("Alignment"),
             description: qsTr("Placement along the chosen screen edge"),
-            section: qsTr("Dock"),
+            section: qsTr("Dock panel settings"),
             pageIdx: 2,
-            subPage: "dockPanel"
+            subPage: "dockPanelSettings"
         },
         {
             label: qsTr("Always visible"),
             description: qsTr("Keep the dock visible on screen at all times instead of auto-hiding"),
-            section: qsTr("Dock"),
+            section: qsTr("Dock panel settings"),
             pageIdx: 2,
-            subPage: "dockPanel"
+            subPage: "dockPanelSettings"
         },
         {
-            label: qsTr("Intelligent auto-hide (Intellihide)"),
+            label: qsTr("Intelligent auto-hide"),
             description: qsTr("Only hide the dock when an open window overlaps its area"),
-            section: qsTr("Dock"),
+            section: qsTr("Dock panel settings"),
             pageIdx: 2,
-            subPage: "dockPanel"
+            subPage: "dockPanelSettings"
         },
         {
             label: qsTr("Dodge focused window only"),
-            description: qsTr("Only hide when the active, focused window intersects with the dock"),
-            section: qsTr("Dock"),
+            description: qsTr("Only hide when the focused window overlaps the dock"),
+            section: qsTr("Dock panel settings"),
             pageIdx: 2,
-            subPage: "dockPanel"
+            subPage: "dockPanelSettings"
         },
         {
             label: qsTr("Reveal on mouse hover"),
             description: qsTr("Show the auto-hidden dock when hovering over the screen edge"),
-            section: qsTr("Dock"),
+            section: qsTr("Dock panel settings"),
             pageIdx: 2,
-            subPage: "dockPanel"
+            subPage: "dockPanelSettings"
         },
         {
             label: qsTr("Hover reveal delay"),
             description: qsTr("Milliseconds to wait before revealing the hidden dock on mouse hover"),
-            section: qsTr("Dock"),
+            section: qsTr("Dock panel settings"),
             pageIdx: 2,
-            subPage: "dockPanel"
+            subPage: "dockPanelSettings"
         },
         {
             label: qsTr("Drag threshold"),
             description: qsTr("Pixels dragged across the edge before the dock reveals or hides"),
-            section: qsTr("Dock"),
+            section: qsTr("Dock panel settings"),
             pageIdx: 2,
-            subPage: "dockPanel"
+            subPage: "dockPanelSettings"
         },
         {
             label: qsTr("Reserve screen space"),
-            description: qsTr("Prevent maximized windows from covering the dock area (exclusive zone)"),
-            section: qsTr("Dock"),
+            description: qsTr("Keep maximized windows out of the dock's area"),
+            section: qsTr("Dock panel settings"),
             pageIdx: 2,
-            subPage: "dockPanel"
-        },
-        {
-            label: qsTr("Window grouping"),
-            description: qsTr("How multiple windows of the same app share a dock icon"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "dockPanel"
-        },
-        {
-            label: qsTr("Filter by current desktop"),
-            description: qsTr("Only show applications and windows belonging to the active virtual workspace"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "dockPanel"
-        },
-        {
-            label: qsTr("Preview window on desktop"),
-            description: qsTr("Highlight and show the window itself on the workspace while hovering over dock previews"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "dockPanel"
+            subPage: "dockPanelSettings"
         },
         {
             label: qsTr("Island mode"),
             description: qsTr("Detach the dock from screen edges into a floating island pill"),
-            section: qsTr("Dock"),
+            section: qsTr("Dock panel settings"),
             pageIdx: 2,
-            subPage: "dockPanel"
+            subPage: "dockPanelSettings"
         },
         {
             label: qsTr("Fixed length"),
             description: qsTr("Set a fixed panel length instead of sizing automatically to content"),
-            section: qsTr("Dock"),
+            section: qsTr("Dock panel settings"),
             pageIdx: 2,
-            subPage: "dockPanel"
+            subPage: "dockPanelSettings"
         },
         {
             label: qsTr("Length percentage"),
             description: qsTr("Length of the dock as a percentage of the screen edge"),
-            section: qsTr("Dock"),
+            section: qsTr("Dock panel settings"),
             pageIdx: 2,
-            subPage: "dockPanel"
+            subPage: "dockPanelSettings"
         },
         {
             label: qsTr("Dock size"),
-            description: qsTr("Height or width dimension of the dock container"),
-            section: qsTr("Dock"),
+            description: qsTr("Thickness of the dock"),
+            section: qsTr("Dock panel settings"),
             pageIdx: 2,
-            subPage: "dockPanel"
-        },
-        {
-            label: qsTr("Icon size"),
-            description: qsTr("Size of application icons in the dock"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "dockPanel"
+            subPage: "dockPanelSettings"
         },
         {
             label: qsTr("Floating distance"),
-            description: qsTr("Margin separating the dock pill from the screen boundary"),
-            section: qsTr("Dock"),
+            description: qsTr("Gap between the dock pill and the screen edge"),
+            section: qsTr("Dock panel settings"),
             pageIdx: 2,
-            subPage: "dockPanel"
+            subPage: "dockPanelSettings"
         },
         {
             label: qsTr("Inner padding"),
             description: qsTr("Padding around icons inside the dock container"),
-            section: qsTr("Dock"),
+            section: qsTr("Dock panel settings"),
             pageIdx: 2,
-            subPage: "dockPanel"
+            subPage: "dockPanelSettings"
         },
         {
             label: qsTr("Item spacing"),
             description: qsTr("Distance between adjacent icons"),
-            section: qsTr("Dock"),
+            section: qsTr("Dock panel settings"),
             pageIdx: 2,
-            subPage: "dockPanel"
-        },
-        {
-            label: qsTr("Icon magnification on hover"),
-            description: qsTr("Smoothly magnify icons and their neighbours under the mouse pointer"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "dockPanel"
-        },
-        {
-            label: qsTr("Maximum magnification"),
-            description: qsTr("Peak scale multiplier for hovered dock icons"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "dockPanel"
-        },
-        {
-            label: qsTr("Launch animation style"),
-            description: qsTr("Animation or indicator style when an application is launching"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "dockPanel"
-        },
-        {
-            label: qsTr("Running indicator style"),
-            description: qsTr("Visual shape for active and running application indicators"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "dockPanel"
-        },
-        {
-            label: qsTr("Show running indicators"),
-            description: qsTr("Display pips or bars below running applications"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "dockPanel"
-        },
-        {
-            label: qsTr("Show unread badges"),
-            description: qsTr("Display notification count, progress, and urgency badges on app icons"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "dockPanel"
-        },
-        {
-            label: qsTr("Show app launcher icon"),
-            description: qsTr("Display an application launcher button directly on the dock"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "dockPanel"
-        },
-        {
-            label: qsTr("Recolor icons"),
-            description: qsTr("Apply system theme palette colors to monochrome and app icons"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "dockPanel"
-        },
-        {
-            label: qsTr("Show labels"),
-            description: qsTr("Display text label next to each dock application icon"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "dockPanel"
-        },
-        {
-            label: qsTr("Label size"),
-            description: qsTr("Font size in pixels for application labels"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "dockPanel"
-        },
-        {
-            label: qsTr("Fixed label width"),
-            description: qsTr("Use a uniform fixed width instead of adapting to text length"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "dockPanel"
-        },
-        {
-            label: qsTr("Label width"),
-            description: qsTr("Fixed width in pixels for application labels"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "dockPanel"
-        },
-        {
-            label: qsTr("Maximum label width"),
-            description: qsTr("Maximum width cap in pixels before truncating with ellipsis"),
-            section: qsTr("Dock"),
-            pageIdx: 2,
-            subPage: "dockPanel"
+            subPage: "dockPanelSettings"
         },
         {
             label: qsTr("Focus sessions"),
@@ -1787,67 +1660,68 @@ QtObject {
             label: qsTr("Enable automatically"),
             description: qsTr("Turn on game mode when a target window is focused or running"),
             section: qsTr("Game Mode"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "gameMode"
         },
         {
             label: qsTr("Target windows"),
+            description: qsTr("Add or remove auto-enable targets"),
             section: qsTr("Game Mode"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "gameMode"
         },
         {
             label: qsTr("Disable animations"),
             section: qsTr("Game Mode"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "gameMode"
         },
         {
             label: qsTr("Disable blur"),
             section: qsTr("Game Mode"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "gameMode"
         },
         {
             label: qsTr("Disable gaps and rounding"),
             section: qsTr("Game Mode"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "gameMode"
         },
         {
             label: qsTr("Disable shadows"),
             section: qsTr("Game Mode"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "gameMode"
         },
         {
             label: qsTr("Disable window transparency"),
             section: qsTr("Game Mode"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "gameMode"
         },
         {
             label: qsTr("Disable shell transparency"),
             section: qsTr("Game Mode"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "gameMode"
         },
         {
             label: qsTr("Disable toast notifications transparency"),
             section: qsTr("Game Mode"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "gameMode"
         },
         {
             label: qsTr("Disable desktop lyrics"),
             section: qsTr("Game Mode"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "gameMode"
         },
         {
             label: qsTr("Disable visualizer"),
             section: qsTr("Game Mode"),
-            pageIdx: 5,
+            pageIdx: 4,
             subPage: "gameMode"
         },
         {
@@ -1871,14 +1745,14 @@ QtObject {
             subPage: "krohnkite"
         },
         {
-            label: qsTr("Magic Lamp Minimize"),
+            label: qsTr("Magic lamp minimize"),
             description: qsTr("Enable the magic lamp effect when minimizing windows"),
             section: qsTr("Window Tiling"),
             pageIdx: 1,
             subPage: "krohnkite"
         },
         {
-            label: qsTr("Gap Between Windows"),
+            label: qsTr("Gap between windows"),
             description: qsTr("Space between tiled windows"),
             section: qsTr("Window Tiling"),
             pageIdx: 1,
@@ -1999,47 +1873,53 @@ QtObject {
         {
             label: qsTr("Shell language"),
             section: qsTr("Language & Region"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "language"
         },
         {
             label: qsTr("Temperature"),
             description: qsTr("Units for weather temperatures"),
             section: qsTr("Language & Region"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "language"
         },
         {
             label: qsTr("System temperatures"),
             description: qsTr("Units for CPU and GPU temperatures"),
             section: qsTr("Language & Region"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "language"
         },
         {
             label: qsTr("Data sizes"),
             description: qsTr("Units for data sizes and network speeds"),
             section: qsTr("Language & Region"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "language"
         },
         {
             label: qsTr("Clock format"),
             description: qsTr("How times are shown across the shell"),
             section: qsTr("Language & Region"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "language"
         },
         {
             label: qsTr("Enabled"),
-            description: qsTr("Modern brings flair while Classic keeps minimalism."),
+            section: qsTr("Launcher"),
+            pageIdx: 2,
+            subPage: "launcher"
+        },
+        {
+            label: qsTr("Open at OS logo"),
+            description: qsTr("Open the launcher anchored to the OS logo button position"),
             section: qsTr("Launcher"),
             pageIdx: 2,
             subPage: "launcher"
         },
         {
             label: qsTr("Launcher style"),
-            description: qsTr("Modern brings flair while Classic keeps minimalism."),
+            description: qsTr("Modern adds an avatar header, sort controls and a power menu at the top"),
             section: qsTr("Launcher"),
             pageIdx: 2,
             subPage: "launcher"
@@ -2052,13 +1932,13 @@ QtObject {
         },
         {
             label: qsTr("Reset custom avatar"),
-            description: qsTr("Use the Caelestia logo or a custom image instead of your distribution's logo"),
+            description: qsTr("Go back to your profile picture"),
             section: qsTr("Launcher"),
             pageIdx: 2,
             subPage: "launcher"
         },
         {
-            label: qsTr("Use alternative logo"),
+            label: qsTr("Alternative logo"),
             description: qsTr("Use the Caelestia logo or a custom image instead of your distribution's logo"),
             section: qsTr("Launcher"),
             pageIdx: 2,
@@ -2071,7 +1951,7 @@ QtObject {
             subPage: "launcher"
         },
         {
-            label: qsTr("Select KDE icon"),
+            label: qsTr("KDE icon"),
             section: qsTr("Launcher"),
             pageIdx: 2,
             subPage: "launcher"
@@ -2084,7 +1964,7 @@ QtObject {
             subPage: "launcher"
         },
         {
-            label: qsTr("Logo size (%)"),
+            label: qsTr("Logo size"),
             section: qsTr("Launcher"),
             pageIdx: 2,
             subPage: "launcher"
@@ -2098,7 +1978,7 @@ QtObject {
         },
         {
             label: qsTr("Browse apps when search is empty"),
-            description: qsTr("Show the categorized app grid in the launcher when the search field is empty."),
+            description: qsTr("Show the categorized app grid in the launcher when the search field is empty"),
             section: qsTr("Launcher"),
             pageIdx: 2,
             subPage: "launcher"
@@ -2112,21 +1992,21 @@ QtObject {
         },
         {
             label: qsTr("App browser layout"),
-            description: qsTr("Default gives categories, Simple gives all apps & Compact follows minimalism."),
+            description: qsTr("Default groups apps by category, Simple shows one flat grid, and Compact lists them in rows"),
             section: qsTr("Launcher"),
             pageIdx: 2,
             subPage: "launcher"
         },
         {
             label: qsTr("Truncated app names"),
-            description: qsTr("Chooste how to show app names that are too long for the tile."),
+            description: qsTr("Tooltip shows the full name on hover, Shrink icon makes room for more lines, and Flip icon turns the tile over"),
             section: qsTr("Launcher"),
             pageIdx: 2,
             subPage: "launcher"
         },
         {
             label: qsTr("Show power menu"),
-            description: qsTr("Shutdown, sleep, logout, restart right from the launcher."),
+            description: qsTr("Shutdown, sleep, logout, and restart from the launcher"),
             section: qsTr("Launcher"),
             pageIdx: 2,
             subPage: "launcher"
@@ -2139,7 +2019,6 @@ QtObject {
         },
         {
             label: qsTr("Max wallpapers"),
-            description: qsTr("Distance in from the screen edge that opens the launcher"),
             section: qsTr("Launcher"),
             pageIdx: 2,
             subPage: "launcher"
@@ -2211,24 +2090,28 @@ QtObject {
         },
         {
             label: qsTr("Wallhaven"),
+            description: qsTr("Download wallpapers from Wallhaven"),
             section: qsTr("Library & Components"),
             pageIdx: 0,
             subPage: "libraryAndCommunity"
         },
         {
             label: qsTr("Online Wallpapers"),
+            description: qsTr("Browse and download community wallpapers"),
             section: qsTr("Library & Components"),
             pageIdx: 0,
             subPage: "libraryAndCommunity"
         },
         {
             label: qsTr("Tags & Filters"),
+            description: qsTr("Organize library with custom tags"),
             section: qsTr("Library & Components"),
             pageIdx: 0,
             subPage: "libraryAndCommunity"
         },
         {
             label: qsTr("Open skwd-wall"),
+            description: qsTr("Launch the main wallpaper picker interface"),
             section: qsTr("Library & Components"),
             pageIdx: 0,
             subPage: "libraryAndCommunity"
@@ -2248,7 +2131,7 @@ QtObject {
         },
         {
             label: qsTr("Blur wallpaper"),
-            description: qsTr("Blur the entire wallpaper, not just behind the widgets"),
+            description: qsTr("Blur the whole wallpaper instead of only the area behind the widgets"),
             section: qsTr("Lock Screen"),
             pageIdx: 0,
             subPage: "lockScreen"
@@ -2263,6 +2146,33 @@ QtObject {
         {
             label: qsTr("Fingerprint attempts"),
             description: qsTr("Tries before falling back to password"),
+            section: qsTr("Lock Screen"),
+            pageIdx: 0,
+            subPage: "lockScreen"
+        },
+        {
+            label: qsTr("Face unlock"),
+            section: qsTr("Lock Screen"),
+            pageIdx: 0,
+            subPage: "lockScreen"
+        },
+        {
+            label: qsTr("Face authentication provider"),
+            description: qsTr("Which face recognition tool to use"),
+            section: qsTr("Lock Screen"),
+            pageIdx: 0,
+            subPage: "lockScreen"
+        },
+        {
+            label: qsTr("Face authentication attempts"),
+            description: qsTr("Tries before falling back to password"),
+            section: qsTr("Lock Screen"),
+            pageIdx: 0,
+            subPage: "lockScreen"
+        },
+        {
+            label: qsTr("Face unlock on wake"),
+            description: qsTr("Start face authentication after resuming from sleep"),
             section: qsTr("Lock Screen"),
             pageIdx: 0,
             subPage: "lockScreen"
@@ -2284,13 +2194,6 @@ QtObject {
         {
             label: qsTr("Rotate profile picture shape"),
             description: qsTr("Continuously rotate the profile picture shape"),
-            section: qsTr("Lock Screen"),
-            pageIdx: 0,
-            subPage: "lockScreen"
-        },
-        {
-            label: qsTr("Lock on startup"),
-            description: qsTr("Lock the session shortly after logging in"),
             section: qsTr("Lock Screen"),
             pageIdx: 0,
             subPage: "lockScreen"
@@ -2358,7 +2261,7 @@ QtObject {
             subPage: "network"
         },
         {
-            label: qsTr("Show all networks (%1)"),
+            label: qsTr("Show all networks"),
             section: qsTr("Network"),
             pageIdx: 3,
             subPage: "network"
@@ -2402,124 +2305,120 @@ QtObject {
             subPage: "network"
         },
         {
-            label: qsTr("Subcategory side pane"),
-            description: qsTr("List a section's subcategories in their own pane. Turned off, they line up inside the section"),
-            section: qsTr("Nexus settings"),
-            pageIdx: 0,
-            subPage: "nexusSettings"
-        },
-        {
             label: qsTr("Show popups in fullscreen"),
             description: qsTr("Allow notifications over fullscreen apps"),
-            section: qsTr("Notification Behaviour"),
+            section: qsTr("Notification Behavior"),
             pageIdx: 4,
             subPage: "notificationPreferences"
         },
         {
             label: qsTr("Display on screen"),
             description: qsTr("Which screens show notification popups"),
-            section: qsTr("Notification Behaviour"),
+            section: qsTr("Notification Behavior"),
             pageIdx: 4,
             subPage: "notificationPreferences"
         },
         {
             label: qsTr("Popup corner"),
             description: qsTr("Where notification popups appear"),
-            section: qsTr("Notification Behaviour"),
+            section: qsTr("Notification Behavior"),
             pageIdx: 4,
             subPage: "notificationPreferences"
         },
         {
             label: qsTr("Expire automatically"),
             description: qsTr("Dismiss notifications after their timeout"),
-            section: qsTr("Notification Behaviour"),
+            section: qsTr("Notification Behavior"),
             pageIdx: 4,
             subPage: "notificationPreferences"
         },
         {
             label: qsTr("Open notifications expanded"),
             description: qsTr("Show notifications expanded by default"),
-            section: qsTr("Notification Behaviour"),
+            section: qsTr("Notification Behavior"),
             pageIdx: 4,
             subPage: "notificationPreferences"
         },
         {
             label: qsTr("Do not disturb while sharing"),
             description: qsTr("Mute notifications while the screen is being shared or recorded"),
-            section: qsTr("Notification Behaviour"),
+            section: qsTr("Notification Behavior"),
             pageIdx: 4,
             subPage: "notificationPreferences"
         },
         {
             label: qsTr("Default timeout"),
             description: qsTr("Seconds before a notification dismisses"),
-            section: qsTr("Notification Behaviour"),
+            section: qsTr("Notification Behavior"),
             pageIdx: 4,
             subPage: "notificationPreferences"
         },
         {
             label: qsTr("Group preview count"),
             description: qsTr("Notifications shown before a group collapses"),
-            section: qsTr("Notification Behaviour"),
+            section: qsTr("Notification Behavior"),
             pageIdx: 4,
             subPage: "notificationPreferences"
         },
         {
             label: qsTr("Max popup notifications"),
             description: qsTr("Only the newest popups are shown; the rest stay in the sidebar"),
-            section: qsTr("Notification Behaviour"),
+            section: qsTr("Notification Behavior"),
             pageIdx: 4,
             subPage: "notificationPreferences"
         },
         {
             label: qsTr("Max stored notifications"),
             description: qsTr("Older notifications are dropped when the limit is reached"),
-            section: qsTr("Notification Behaviour"),
+            section: qsTr("Notification Behavior"),
             pageIdx: 4,
             subPage: "notificationPreferences"
         },
         {
             label: qsTr("Click to activate"),
             description: qsTr("Run the notification action or open its app on click"),
-            section: qsTr("Notification Behaviour"),
+            section: qsTr("Notification Behavior"),
             pageIdx: 4,
             subPage: "notificationPreferences"
         },
         {
             label: qsTr("Expand threshold"),
             description: qsTr("Hover pixels before a docked notification expands"),
-            section: qsTr("Notification Behaviour"),
+            section: qsTr("Notification Behavior"),
             pageIdx: 4,
             subPage: "notificationPreferences"
         },
         {
             label: qsTr("Fullscreen timeout"),
             description: qsTr("Milliseconds a notification stays over a fullscreen app"),
-            section: qsTr("Notification Behaviour"),
+            section: qsTr("Notification Behavior"),
             pageIdx: 4,
             subPage: "notificationPreferences"
         },
         {
             label: qsTr("Clear threshold"),
             description: qsTr("Swipe distance before a notification is dismissed"),
-            section: qsTr("Notification Behaviour"),
+            section: qsTr("Notification Behavior"),
             pageIdx: 4,
             subPage: "notificationPreferences"
         },
         {
-            label: qsTr("Notification Behaviour"),
+            label: qsTr("Notification Behavior"),
+            description: qsTr("Position, timeout, and display behavior"),
             section: qsTr("Notifications"),
             pageIdx: 4,
             subPage: "notifications"
         },
         {
             label: qsTr("System toasts"),
+            description: qsTr("Fullscreen behavior, appearance, and sound"),
             section: qsTr("Notifications"),
             pageIdx: 4,
             subPage: "notifications"
         },
         {
             label: qsTr("System toast events"),
+            description: qsTr("Choose which system changes show a toast"),
             section: qsTr("Notifications"),
             pageIdx: 4,
             subPage: "notifications"
@@ -2616,343 +2515,332 @@ QtObject {
         },
         {
             label: qsTr("Enable overview"),
-            description: qsTr("Open overview by hovering a corner instead of dragging"),
             section: qsTr("Overview"),
-            pageIdx: 2,
+            pageIdx: 1,
             subPage: "overview"
         },
         {
             label: qsTr("Show on hover"),
             description: qsTr("Open overview by hovering a corner instead of dragging"),
             section: qsTr("Overview"),
-            pageIdx: 2,
+            pageIdx: 1,
             subPage: "overview"
         },
         {
             label: qsTr("Trigger area size"),
             description: qsTr("Size of the corner activation areas in pixels"),
             section: qsTr("Overview"),
-            pageIdx: 2,
+            pageIdx: 1,
             subPage: "overview"
         },
         {
             label: qsTr("Drag threshold"),
             description: qsTr("Distance to drag from corner to open overview"),
             section: qsTr("Overview"),
-            pageIdx: 2,
+            pageIdx: 1,
             subPage: "overview"
         },
         {
             label: qsTr("Top-Left corner"),
             section: qsTr("Overview"),
-            pageIdx: 2,
+            pageIdx: 1,
             subPage: "overview"
         },
         {
             label: qsTr("Top-Right corner"),
             section: qsTr("Overview"),
-            pageIdx: 2,
+            pageIdx: 1,
             subPage: "overview"
         },
         {
             label: qsTr("Bottom-Left corner"),
             section: qsTr("Overview"),
-            pageIdx: 2,
+            pageIdx: 1,
             subPage: "overview"
         },
         {
             label: qsTr("Bottom-Right corner"),
             section: qsTr("Overview"),
-            pageIdx: 2,
+            pageIdx: 1,
             subPage: "overview"
         },
         {
             label: qsTr("Window layout style"),
-            description: qsTr("Choose the layout algorithm used in the overview"),
+            description: qsTr("How window previews are arranged"),
             section: qsTr("Overview"),
-            pageIdx: 2,
+            pageIdx: 1,
             subPage: "overview"
         },
         {
             label: qsTr("Disable wallpaper blur"),
             description: qsTr("Do not blur the background wallpaper when opening overview"),
             section: qsTr("Overview"),
-            pageIdx: 2,
+            pageIdx: 1,
             subPage: "overview"
         },
         {
             label: qsTr("Enable overview blur"),
-            description: qsTr("Enable QuickShell-based blur effect on overview wallpaper"),
+            description: qsTr("Blur the overview wallpaper"),
             section: qsTr("Overview"),
-            pageIdx: 2,
+            pageIdx: 1,
+            subPage: "overview"
+        },
+        {
+            label: qsTr("Overview blur intensity"),
+            section: qsTr("Overview"),
+            pageIdx: 1,
             subPage: "overview"
         },
         {
             label: qsTr("Ambient color mode"),
             section: qsTr("Overview"),
-            pageIdx: 2,
+            pageIdx: 1,
             subPage: "overview"
         },
         {
             label: qsTr("Ambient glow opacity"),
             section: qsTr("Overview"),
-            pageIdx: 2,
+            pageIdx: 1,
             subPage: "overview"
         },
         {
             label: qsTr("Animation easing type"),
             description: qsTr("Choose the easing curve for overview animations"),
             section: qsTr("Overview"),
-            pageIdx: 2,
+            pageIdx: 1,
             subPage: "overview"
         },
         {
             label: qsTr("Base duration"),
             description: qsTr("Base duration for overview opening/closing in milliseconds"),
             section: qsTr("Overview"),
-            pageIdx: 2,
+            pageIdx: 1,
             subPage: "overview"
         },
         {
             label: qsTr("Blob scale speed"),
             description: qsTr("Scaling speed modifier for background blobs"),
             section: qsTr("Overview"),
-            pageIdx: 2,
+            pageIdx: 1,
             subPage: "overview"
         },
         {
             label: qsTr("Wallpaper fade speed"),
             description: qsTr("Fade speed modifier for the wallpaper"),
             section: qsTr("Overview"),
-            pageIdx: 2,
+            pageIdx: 1,
             subPage: "overview"
         },
         {
             label: qsTr("Grid fade speed"),
-            description: qsTr("Fade speed modifier for the window grid"),
+            description: qsTr("How fast the window grid fades"),
             section: qsTr("Overview"),
-            pageIdx: 2,
+            pageIdx: 1,
             subPage: "overview"
         },
         {
-            label: qsTr("Git URL"),
-            section: qsTr("Plugins"),
-            pageIdx: 7,
-            subPage: "plugins"
+            label: qsTr("Only run widgets when the desktop is visible"),
+            description: qsTr("Pause desktop widgets and background effects while a maximized or fullscreen window covers the desktop"),
+            section: qsTr("Performance"),
+            pageIdx: 0,
+            subPage: "performance"
         },
         {
             label: qsTr("Low battery level"),
             description: qsTr("While unplugged, the profile below is used at or below this charge"),
             section: qsTr("Power"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "power"
         },
         {
             label: qsTr("Power profile"),
             section: qsTr("Power"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "power"
         },
         {
             label: qsTr("Dim screen after"),
             section: qsTr("Power"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "power"
         },
         {
             label: qsTr("Turn off screen after"),
             section: qsTr("Power"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "power"
         },
         {
             label: qsTr("Suspend after"),
-            description: qsTr("Ignored while an external monitor is connected"),
             section: qsTr("Power"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "power"
         },
         {
             label: qsTr("When the lid is closed"),
             description: qsTr("Ignored while an external monitor is connected"),
             section: qsTr("Power"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "power"
         },
         {
             label: qsTr("When the power button is pressed"),
             section: qsTr("Power"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "power"
         },
         {
-            label: qsTr("Mode"),
-            description: qsTr("How applications decide where to send requests"),
-            section: qsTr("Proxy"),
-            pageIdx: 3,
-            subPage: "proxy"
-        },
-        {
-            label: qsTr("Enable Quick Share"),
-            description: qsTr("Advertise this machine so nearby devices can send to it"),
+            label: qsTr("Quick Share"),
             section: qsTr("Quick Share"),
-            pageIdx: 5,
+            pageIdx: 3,
             subPage: "quickShare"
         },
         {
             label: qsTr("Discoverable"),
             description: qsTr("Advertise this machine so nearby devices can send to it"),
             section: qsTr("Quick Share"),
-            pageIdx: 5,
+            pageIdx: 3,
             subPage: "quickShare"
         },
         {
             label: qsTr("Start automatically"),
             description: qsTr("Turn Quick Share on when the shell starts"),
             section: qsTr("Quick Share"),
-            pageIdx: 5,
+            pageIdx: 3,
             subPage: "quickShare"
         },
         {
             label: qsTr("Lyrics backend"),
             description: qsTr("Source used to fetch synced lyrics"),
             section: qsTr("System Services"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "services"
         },
         {
             label: qsTr("Romanize lyrics"),
             description: qsTr("Use Latin letters for Hindi lyrics (approximate; requires ICU)"),
             section: qsTr("System Services"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "services"
         },
         {
             label: qsTr("Default player"),
             description: qsTr("Preferred media player when several are open"),
             section: qsTr("System Services"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "services"
         },
         {
             label: qsTr("Volume step"),
             description: qsTr("Amount the volume changes per scroll (%)"),
             section: qsTr("System Services"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "services"
         },
         {
             label: qsTr("Brightness step"),
             description: qsTr("Amount the brightness changes per scroll (%)"),
             section: qsTr("System Services"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "services"
         },
         {
             label: qsTr("Max volume"),
             description: qsTr("Upper limit for output volume (%)"),
             section: qsTr("System Services"),
-            pageIdx: 7,
-            subPage: "services"
-        },
-        {
-            label: qsTr("Alarm until dismissed"),
-            description: qsTr("Repeat the chime until the finished timer is reset"),
-            section: qsTr("System Services"),
-            pageIdx: 7,
-            subPage: "services"
-        },
-        {
-            label: qsTr("Alarm length"),
-            description: qsTr("Seconds the chime repeats at zero; 0 silences it"),
-            section: qsTr("System Services"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "services"
         },
         {
             label: qsTr("Alarm sound"),
-            description: qsTr("Played while a finished timer waits to be dismissed"),
+            description: qsTr("Played when a timer or focus phase ends"),
             section: qsTr("System Services"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "services"
         },
         {
             label: qsTr("Discord Rich Presence"),
-            description: qsTr("Number of bars in the audio visualisers"),
+            description: qsTr("Broadcast your status to Vesktop"),
             section: qsTr("System Services"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "services"
         },
         {
-            label: qsTr("Visualiser bars"),
-            description: qsTr("Number of bars in the audio visualisers"),
+            label: qsTr("Visualizer bars"),
+            description: qsTr("Number of bars in the audio visualizers"),
             section: qsTr("System Services"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "services"
         },
         {
-            label: qsTr("Visualiser input"),
-            description: qsTr("Audio the visualisers react to"),
+            label: qsTr("Visualizer input"),
+            description: qsTr("Audio the visualizers react to"),
             section: qsTr("System Services"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "services"
         },
         {
             label: qsTr("GPU"),
             section: qsTr("System Services"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "services"
         },
         {
             label: qsTr("Calendars & agenda"),
             section: qsTr("System Services"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "services"
         },
         {
             label: qsTr("Printers"),
             section: qsTr("System Services"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "services"
         },
         {
             label: qsTr("On-screen keyboard"),
             section: qsTr("System Services"),
-            pageIdx: 7,
+            pageIdx: 4,
             subPage: "services"
         },
         {
             label: qsTr("System accessibility"),
+            description: qsTr("Screen reader, sticky keys, bounce keys"),
             section: qsTr("System Services"),
-            pageIdx: 7,
+            pageIdx: 4,
+            subPage: "services"
+        },
+        {
+            label: qsTr("System proxy"),
+            section: qsTr("System Services"),
+            pageIdx: 4,
+            subPage: "services"
+        },
+        {
+            label: qsTr("Startup applications"),
+            section: qsTr("System Services"),
+            pageIdx: 4,
             subPage: "services"
         },
         {
             label: qsTr("Enabled"),
             description: qsTr("Show the session (power) menu"),
             section: qsTr("Session"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "session"
         },
         {
             label: qsTr("Vim keybinds"),
             description: qsTr("Navigate the session menu with hjkl"),
             section: qsTr("Session"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "session"
         },
         {
-            label: qsTr("Drag threshold"),
-            description: qsTr("Pixels to drag before the menu moves"),
+            label: qsTr("Animation speed"),
+            description: qsTr("Playback speed multiplier for the session animation"),
             section: qsTr("Session"),
-            pageIdx: 7,
-            subPage: "session"
-        },
-        {
-            label: qsTr("Media speed"),
-            description: qsTr("Playback speed multiplier for animated session media"),
-            section: qsTr("Session"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "session"
         },
         {
@@ -3000,68 +2888,68 @@ QtObject {
         {
             label: qsTr("Notification volume"),
             section: qsTr("Sounds"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "soundEffects"
         },
         {
             label: qsTr("Notification sound"),
             description: qsTr("Sound played for incoming toasts and alerts"),
             section: qsTr("Sounds"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "soundEffects"
         },
         {
             label: qsTr("Enable sound effects"),
             section: qsTr("Sounds"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "soundEffects"
         },
         {
             label: qsTr("Sound effect volume"),
             section: qsTr("Sounds"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "soundEffects"
         },
         {
             label: qsTr("Camera click"),
             section: qsTr("Sounds"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "soundEffects"
         },
         {
             label: qsTr("Volume tick"),
             section: qsTr("Sounds"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "soundEffects"
         },
         {
             label: qsTr("Charging started"),
             section: qsTr("Sounds"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "soundEffects"
         },
         {
             label: qsTr("Screen lock"),
             section: qsTr("Sounds"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "soundEffects"
         },
         {
             label: qsTr("Screen unlock"),
             section: qsTr("Sounds"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "soundEffects"
         },
         {
             label: qsTr("Low battery"),
             section: qsTr("Sounds"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "soundEffects"
         },
         {
             label: qsTr("Screen recording"),
             section: qsTr("Sounds"),
-            pageIdx: 4,
+            pageIdx: 3,
             subPage: "soundEffects"
         },
         {
@@ -3098,19 +2986,82 @@ QtObject {
         {
             label: qsTr("Eject"),
             section: qsTr("Storage"),
-            pageIdx: 7,
+            pageIdx: 5,
             subPage: "storage"
         },
         {
-            label: qsTr("Enable Window Switcher"),
+            label: qsTr("Window switcher"),
             description: qsTr("Use Caelestia's window switcher for Alt+Tab"),
             section: qsTr("Window Switcher"),
             pageIdx: 2,
             subPage: "tabSwitcher"
         },
         {
-            label: qsTr("Filter by current desktop"),
-            description: qsTr("Only show windows belonging to the active virtual desktop"),
+            label: qsTr("Forward"),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Backward"),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Current application"),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Applications only"),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Switch when the shortcut is released"),
+            description: qsTr("Turn off to keep the switcher open until you press Enter or click a window."),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Start on the next window"),
+            description: qsTr("Skip the current window when possible."),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Delay in milliseconds"),
+            description: qsTr("A quick tap can switch windows before the panel opens."),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Selection on hover"),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("H, J, K, and L navigation"),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Enable window search"),
+            description: qsTr("Type to search, or press Ctrl+F to open search."),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Show search when opening"),
             section: qsTr("Window Switcher"),
             pageIdx: 2,
             subPage: "tabSwitcher"
@@ -3123,15 +3074,21 @@ QtObject {
             subPage: "tabSwitcher"
         },
         {
-            label: qsTr("Layout"),
-            description: qsTr("Carousel: a single horizontally scrolling row of previews. Grid: previews arranged like the overview, keeping each window's shape and position"),
+            label: qsTr("Window order"),
             section: qsTr("Window Switcher"),
             pageIdx: 2,
             subPage: "tabSwitcher"
         },
         {
-            label: qsTr("Show minimized windows"),
-            description: qsTr("Include minimized windows in the window switcher"),
+            label: qsTr("Show one entry per application"),
+            description: qsTr("Each entry switches to the most recently focused matching window."),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Filter by current desktop"),
+            description: qsTr("Only show windows belonging to the active virtual desktop"),
             section: qsTr("Window Switcher"),
             pageIdx: 2,
             subPage: "tabSwitcher"
@@ -3144,73 +3101,168 @@ QtObject {
             subPage: "tabSwitcher"
         },
         {
+            label: qsTr("Show minimized windows"),
+            description: qsTr("Include minimized windows in the window switcher"),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Place minimized windows last"),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Include fullscreen windows"),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Layout"),
+            description: qsTr("Use a scrolling carousel, a grid of previews, or compact application icons."),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Tile size as a percentage"),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Grid columns"),
+            description: qsTr("Use 0 to choose the column count automatically."),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Live window previews"),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Window titles"),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Include application names in titles"),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Window controls"),
+            description: qsTr("You can also use Ctrl+Shift+W to close, Ctrl+Shift+M to minimize or restore, and Ctrl+Shift+F to toggle fullscreen."),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Show on"),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Screen connector"),
+            description: qsTr("Use a connector name such as DP-1. If it is unavailable, the switcher follows the pointer."),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
+            label: qsTr("Center the carousel"),
+            section: qsTr("Window Switcher"),
+            pageIdx: 2,
+            subPage: "tabSwitcher"
+        },
+        {
             label: qsTr("Workspaces"),
+            description: qsTr("Indicators, window icons"),
             section: qsTr("Elements & Modules"),
             pageIdx: 2,
             subPage: "taskbarElements"
         },
         {
             label: qsTr("App menu"),
+            description: qsTr("Icon, title, popout"),
             section: qsTr("Elements & Modules"),
             pageIdx: 2,
             subPage: "taskbarElements"
         },
         {
             label: qsTr("Greeter"),
+            description: qsTr("Greeting display, popout"),
             section: qsTr("Elements & Modules"),
             pageIdx: 2,
             subPage: "taskbarElements"
         },
         {
             label: qsTr("Tray"),
+            description: qsTr("System tray icons"),
             section: qsTr("Elements & Modules"),
             pageIdx: 2,
             subPage: "taskbarElements"
         },
         {
             label: qsTr("Status icons"),
+            description: qsTr("Visible indicators"),
             section: qsTr("Elements & Modules"),
             pageIdx: 2,
             subPage: "taskbarElements"
         },
         {
             label: qsTr("Clock"),
+            description: qsTr("Date, icon, background"),
             section: qsTr("Elements & Modules"),
             pageIdx: 2,
             subPage: "taskbarElements"
         },
         {
             label: qsTr("Dock"),
+            description: qsTr("Positioning, recoloring"),
             section: qsTr("Elements & Modules"),
             pageIdx: 2,
             subPage: "taskbarElements"
         },
         {
             label: qsTr("GitHub"),
+            description: qsTr("Contributions, token setup"),
             section: qsTr("Elements & Modules"),
             pageIdx: 2,
             subPage: "taskbarElements"
         },
         {
             label: qsTr("Now playing"),
+            description: qsTr("Media widget, visualizer, volume"),
             section: qsTr("Elements & Modules"),
             pageIdx: 2,
             subPage: "taskbarElements"
         },
         {
             label: qsTr("Weather"),
+            description: qsTr("Widget units"),
             section: qsTr("Elements & Modules"),
             pageIdx: 2,
             subPage: "taskbarElements"
         },
         {
             label: qsTr("Performance"),
+            description: qsTr("Widget pill"),
             section: qsTr("Elements & Modules"),
             pageIdx: 2,
             subPage: "taskbarElements"
         },
         {
             label: qsTr("Updates"),
+            description: qsTr("Indicator visibility, automatic checks"),
             section: qsTr("Elements & Modules"),
             pageIdx: 2,
             subPage: "taskbarElements"
@@ -3225,6 +3277,19 @@ QtObject {
         {
             label: qsTr("Island mode"),
             description: qsTr("Detach the bar from screen edges into a floating island pill"),
+            section: qsTr("Taskbar"),
+            pageIdx: 2,
+            subPage: "taskbar"
+        },
+        {
+            label: qsTr("Widget background opacity"),
+            section: qsTr("Taskbar"),
+            pageIdx: 2,
+            subPage: "taskbar"
+        },
+        {
+            label: qsTr("Rounded rectangle widgets"),
+            description: qsTr("Use rounded rectangles instead of pill shapes for bar widget containers"),
             section: qsTr("Taskbar"),
             pageIdx: 2,
             subPage: "taskbar"
@@ -3252,14 +3317,6 @@ QtObject {
         },
         {
             label: qsTr("Show on hover"),
-            description: qsTr("Reveal the bar when the cursor reaches the screen edge"),
-            section: qsTr("Taskbar"),
-            pageIdx: 2,
-            subPage: "taskbar"
-        },
-        {
-            label: qsTr("Drag threshold"),
-            description: qsTr("Pixels dragged before the bar reveals"),
             section: qsTr("Taskbar"),
             pageIdx: 2,
             subPage: "taskbar"
@@ -3280,7 +3337,7 @@ QtObject {
         },
         {
             label: qsTr("Live window previews"),
-            description: qsTr("Live thumbnails in hover/overview/alt-tab. Disable if screen sharing or camera in other apps (e.g. Vesktop) freezes"),
+            description: qsTr("Live thumbnails in hover, overview, and Alt+Tab. Turn this off if screen sharing or the camera in other apps freezes"),
             section: qsTr("Taskbar"),
             pageIdx: 2,
             subPage: "taskbar"
@@ -3301,18 +3358,21 @@ QtObject {
         },
         {
             label: qsTr("Per-element scaling offsets"),
+            description: qsTr("Customize scale and font for each popout type"),
             section: qsTr("Taskbar"),
             pageIdx: 2,
             subPage: "taskbar"
         },
         {
             label: qsTr("Toggle & Rearrange"),
+            description: qsTr("Add, remove or reorder components"),
             section: qsTr("Taskbar"),
             pageIdx: 2,
             subPage: "taskbar"
         },
         {
             label: qsTr("Elements & Modules"),
+            description: qsTr("Workspaces, tray, status icons, clock, dock and more"),
             section: qsTr("Taskbar"),
             pageIdx: 2,
             subPage: "taskbar"
@@ -3445,7 +3505,7 @@ QtObject {
         },
         {
             label: qsTr("Corner"),
-            description: qsTr("Where the stack grows from. Automatic keeps the corner the shell has always used"),
+            description: qsTr("Where the stack grows from. Automatic keeps the current corner"),
             section: qsTr("System toasts"),
             pageIdx: 4,
             subPage: "toastPreferences"
@@ -3465,46 +3525,87 @@ QtObject {
         },
         {
             label: qsTr("Notification sounds"),
+            description: qsTr("Volume and sound selector"),
             section: qsTr("System toasts"),
             pageIdx: 4,
             subPage: "toastPreferences"
         },
         {
+            label: qsTr("Font"),
+            description: qsTr("Used by every text style in the shell"),
+            section: qsTr("Typography"),
+            pageIdx: 0,
+            subPage: "typography"
+        },
+        {
+            label: qsTr("Monospace font"),
+            description: qsTr("Used by code, terminal previews and fixed width labels"),
+            section: qsTr("Typography"),
+            pageIdx: 0,
+            subPage: "typography"
+        },
+        {
+            label: qsTr("Follow system text size"),
+            description: qsTr("Match the text size set in KDE's settings"),
+            section: qsTr("Typography"),
+            pageIdx: 0,
+            subPage: "typography"
+        },
+        {
+            label: qsTr("Font scale"),
+            description: qsTr("Multiplies every text size in the shell"),
+            section: qsTr("Typography"),
+            pageIdx: 0,
+            subPage: "typography"
+        },
+        {
+            label: qsTr("Spacing scale"),
+            section: qsTr("Typography"),
+            pageIdx: 0,
+            subPage: "typography"
+        },
+        {
+            label: qsTr("Padding scale"),
+            section: qsTr("Typography"),
+            pageIdx: 0,
+            subPage: "typography"
+        },
+        {
             label: qsTr("Automatic Updates"),
             description: qsTr("Checked every 30 minutes, and once when the shell starts"),
             section: qsTr("Updates"),
-            pageIdx: 8,
+            pageIdx: 7,
             subPage: "updates"
         },
         {
             label: qsTr("Update channel"),
             section: qsTr("Updates"),
-            pageIdx: 8,
-            subPage: "updates"
-        },
-        {
-            label: qsTr("System packages"),
-            description: qsTr("Also notify about distribution and Flatpak updates. Turn off if your system already does"),
-            section: qsTr("Updates"),
-            pageIdx: 8,
-            subPage: "updates"
-        },
-        {
-            label: qsTr("Backup folder"),
-            section: qsTr("Updates"),
-            pageIdx: 8,
+            pageIdx: 7,
             subPage: "updates"
         },
         {
             label: qsTr("Update the System"),
             description: qsTr("Also upgrade all system packages first. A KWin or Qt upgrade can end your session"),
             section: qsTr("Updates"),
-            pageIdx: 8,
+            pageIdx: 7,
+            subPage: "updates"
+        },
+        {
+            label: qsTr("Wait before offering a release"),
+            description: qsTr("A new release is offered once it has settled"),
+            section: qsTr("Updates"),
+            pageIdx: 7,
+            subPage: "updates"
+        },
+        {
+            label: qsTr("System packages"),
+            description: qsTr("Also notify about distribution and Flatpak updates. Turn off if your system already does"),
+            section: qsTr("Updates"),
+            pageIdx: 7,
             subPage: "updates"
         },
         {
             label: qsTr("Enabled"),
-            description: qsTr("Reveal when the cursor reaches the screen edge"),
             section: qsTr("Quick toggle panel"),
             pageIdx: 2,
             subPage: "utilitiesPanel"
@@ -3538,13 +3639,6 @@ QtObject {
             subPage: "utilitiesPanel"
         },
         {
-            label: qsTr("Timers"),
-            description: qsTr("Show the countdown timers card"),
-            section: qsTr("Quick toggle panel"),
-            pageIdx: 2,
-            subPage: "utilitiesPanel"
-        },
-        {
             label: qsTr("Screen Capture"),
             description: qsTr("Show the screen capture card"),
             section: qsTr("Quick toggle panel"),
@@ -3573,13 +3667,6 @@ QtObject {
             subPage: "utilitiesPanel"
         },
         {
-            label: qsTr("Custom order"),
-            description: qsTr("Rearrange toggles with drag handles"),
-            section: qsTr("Quick toggle panel"),
-            pageIdx: 2,
-            subPage: "utilitiesPanel"
-        },
-        {
             label: qsTr("Toggles per page"),
             description: qsTr("Entries shown on each page of the drawer"),
             section: qsTr("Quick toggle panel"),
@@ -3595,18 +3682,21 @@ QtObject {
         },
         {
             label: qsTr("General Settings"),
+            description: qsTr("Configure wallpaper engine and display options"),
             section: qsTr("Wallpaper Settings"),
             pageIdx: 0,
             subPage: "wallpaperSettings"
         },
         {
             label: qsTr("Wallpaper Mixer"),
+            description: qsTr("Blend and layer multiple wallpapers"),
             section: qsTr("Wallpaper Settings"),
             pageIdx: 0,
             subPage: "wallpaperSettings"
         },
         {
             label: qsTr("Shaders & Effects"),
+            description: qsTr("Post-processing, blur, and visual filters"),
             section: qsTr("Wallpaper Settings"),
             pageIdx: 0,
             subPage: "wallpaperSettings"
@@ -3641,6 +3731,7 @@ QtObject {
         },
         {
             label: qsTr("Reset per-screen wallpapers"),
+            description: qsTr("Use the shared wallpaper on every monitor again"),
             section: qsTr("Wallpaper Settings"),
             pageIdx: 0,
             subPage: "wallpaperSettings"
@@ -3695,12 +3786,14 @@ QtObject {
         },
         {
             label: qsTr("Playlists & Slideshows"),
+            description: qsTr("Manage wallpaper playlists and transition intervals"),
             section: qsTr("Wallpaper Settings"),
             pageIdx: 0,
             subPage: "wallpaperSettings"
         },
         {
             label: qsTr("Schedule & Timers"),
+            description: qsTr("Time-based wallpaper rules and schedules"),
             section: qsTr("Wallpaper Settings"),
             pageIdx: 0,
             subPage: "wallpaperSettings"
@@ -3719,6 +3812,20 @@ QtObject {
         },
         {
             label: qsTr("Random order"),
+            section: qsTr("Wallpaper Settings"),
+            pageIdx: 0,
+            subPage: "wallpaperSettings"
+        },
+        {
+            label: qsTr("skwd-wall"),
+            description: qsTr("Launch skwd-wall wallpaper changer"),
+            section: qsTr("Wallpaper Settings"),
+            pageIdx: 0,
+            subPage: "wallpaperSettings"
+        },
+        {
+            label: qsTr("Caelestia"),
+            description: qsTr("Launch Caelestia wallpaper changer"),
             section: qsTr("Wallpaper Settings"),
             pageIdx: 0,
             subPage: "wallpaperSettings"

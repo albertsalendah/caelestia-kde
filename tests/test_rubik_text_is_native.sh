@@ -46,7 +46,7 @@ test_the_caps_lock_message_and_the_notification_text_are_covered() {
 
     assert_contains "$(awk '/id: capsText/ { on = 1 } on { print } on && /^                            }$/ { exit }' "$lock/LockScreenUi.qml")" 'renderType: Text.NativeRendering' "the Caps Lock message"
     assert_contains "$(awk '/id: portraitCapsText/ { on = 1 } on { print } on && /^                        }$/ { exit }' "$lock/LockScreenUi.qml")" 'renderType: Text.NativeRendering' "and in the portrait layout"
-    assert_contains "$(grep -c 'renderType: Text.NativeRendering' "$lock/components/NotifDock.qml")" '5' "the five texts of a notification card"
+    assert_contains "$(grep -c 'renderType: Text.NativeRendering' "$lock/components/NotifDock.qml")" '6' "the six texts of a notification card"
 }
 
 test_the_session_picker_entries_are_covered() {

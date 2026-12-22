@@ -26,7 +26,7 @@ Singleton {
     function defaultEntries() {
         return [
             { id: "paste", label: qsTr("Paste"), icon: "content_paste", action: "Paste", enabled: true, type: "default" },
-            createNewGroupEntry(defaultCreateNewEntries()),
+            createNewEntry(),
             widgetGroupEntry(defaultWidgetEntries()),
             { id: "arrange_icons", label: qsTr("Icons"), icon: "apps", action: "ArrangeIcons", enabled: true, type: "default" },
             { id: "next_wallpaper", label: qsTr("Next Wallpaper"), icon: "skip_next", action: "Wallpapers.next()", enabled: true, type: "default" },
@@ -46,21 +46,8 @@ Singleton {
         ];
     }
 
-    function widgetGroupEntry(children) {
-        return { id: "widgets", label: qsTr("Widgets"), icon: "widgets", type: "group", enabled: true, children: children };
-    }
-
-    // "Create New" on the desktop: a submenu with what can be made where the menu was opened. It is a
-    // group like "Widgets"; the actions are run by DesktopContextMenu.
-    function defaultCreateNewEntries() {
-        return [
-            { id: "create_folder", label: qsTr("Folder"), icon: "create_new_folder", action: "CreateFolder", enabled: true, type: "default" },
-            { id: "create_text_file", label: qsTr("Text File"), icon: "note_add", action: "CreateTextFile", enabled: true, type: "default" }
-        ];
-    }
-
-    function createNewGroupEntry(children) {
-        return { id: "create_new", label: qsTr("Create New"), icon: "add_circle", type: "group", enabled: true, children: children };
+    function createNewEntry() {
+        return { id: "create_new", label: qsTr("Create New"), icon: "add", action: "CreateNew", enabled: true, type: "default" };
     }
 
     // The saved list with every default entry it lacks added. A new default goes right after the
@@ -86,6 +73,10 @@ Singleton {
         return merged;
     }
 
+    function widgetGroupEntry(children) {
+        return { id: "widgets", label: qsTr("Widgets"), icon: "widgets", type: "group", enabled: true, children: children };
+    }
+
     function isWidgetAction(action) {
         return action === "EditWidgets" || action === "AddWidget" || action === "ToggleWidgetLock" || action === "ToggleWidgetOutlines";
     }
@@ -104,19 +95,6 @@ Singleton {
                     group = entry;
                     result.push(group);
                 }
-                continue;
-            }
-
-            // A menu saved before "Create New" became a submenu has it as one row.
-            if (entry.action === "CreateNew" || (entry.type === "group" && entry.id === "create_new")) {
-                const saved = Array.isArray(entry.children) ? entry.children : [];
-                const kids = defaultCreateNewEntries().map(def => {
-                    const old = saved.find(c => c && c.id === def.id);
-                    return old && old.enabled === false ? Object.assign({}, def, { enabled: false }) : def;
-                });
-                const made = createNewGroupEntry(kids);
-                made.enabled = entry.enabled !== false;
-                result.push(made);
                 continue;
             }
 
@@ -142,6 +120,11 @@ Singleton {
             }
 
             result.push(entry);
+        }
+
+        if (!result.some(e => e.action === "CreateNew")) {
+            const paste = result.findIndex(e => e.action === "Paste");
+            result.splice(paste + 1, 0, createNewEntry());
         }
 
         if (!group)
@@ -188,8 +171,6 @@ Singleton {
         return GlobalConfig.forScreen(screenName).background.desktopIconsEnabled;
     }
 
-    // Flips the icons as seen on the given screen and applies the result to
-    // every screen, dropping per-screen overrides so they stay in step.
     function toggleIcons(screenName: string): void {
         const nextState = !iconsShownOn(screenName);
         GlobalConfig.background.desktopIconsEnabled = nextState;

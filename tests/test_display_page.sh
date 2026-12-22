@@ -142,9 +142,9 @@ category_block() {
 
 test_the_page_is_registered_and_upstreams_mode_page_is_not_used() {
     local block
-    block="$(category_block displays)"
-    assert_ne "" "$block" "the Display & Sound category must be in the registry"
-    assert_contains "$block" 'component: Component { DisplayPage {} }' "our page is the Displays page of Display & Sound"
+    block="$(category_block connections)"
+    assert_ne "" "$block" "the Connections & Devices category must be in the registry"
+    assert_contains "$block" 'component: Component { DisplayPage {} }' "our page is the Displays page of Connections & Devices"
     assert_eq "0" "$(grep -c 'DisplayModesPage' "$REGISTRY_QML")" "upstream's mode page is not part of the fork"
 }
 

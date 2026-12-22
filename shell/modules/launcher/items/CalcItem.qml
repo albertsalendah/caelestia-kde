@@ -79,7 +79,7 @@ Item {
                 id: stateLayer
 
                 onClicked: {
-                    Quickshell.execDetached(Launch.terminalCommand(["fish", "-C", `exec qalc -i '${root.math}'`]));
+                    Quickshell.execDetached(Launch.terminalCommandFor(["sh", "-c", 'exec qalc -i "$1"', "--", root.math]));
                     root.list.visibilities.launcher = false;
                 }
 

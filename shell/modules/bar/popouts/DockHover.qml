@@ -53,7 +53,7 @@ StyledRect {
         Kwin.clearHighlight();
     }
     radius: Tokens.rounding.medium
-    color: Colours.tPalette.m3surfaceContainer
+    color: GlobalConfig.appearance.pitchBlack ? "#000000" : Colours.tPalette.m3surfaceContainer
     clip: true
     implicitWidth: mainLayout.implicitWidth + Tokens.padding.medium * scaleOffset * 2
     implicitHeight: mainLayout.implicitHeight + Tokens.padding.medium * scaleOffset * 2
@@ -68,7 +68,6 @@ StyledRect {
         anchors.top: parent.top
         anchors.margins: Tokens.padding.medium * scaleOffset
         spacing: Tokens.spacing.small
-        // Fallback for pinned apps with no active windows
 
         StyledRect {
             implicitWidth: fallbackLayout.implicitWidth + Tokens.padding.small * scaleOffset * 2
@@ -253,7 +252,7 @@ StyledRect {
                         StyledClippingRect {
                             id: thumb
 
-                            color: Colours.tPalette.m3surfaceContainerHighest
+                            color: GlobalConfig.appearance.pitchBlack ? "#000000" : Colours.tPalette.m3surfaceContainerHighest
                             radius: Tokens.rounding.small
 
                             WindowPreview {

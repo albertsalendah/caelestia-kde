@@ -52,7 +52,7 @@ test_asking_for_the_pack_downloads_it() {
     run_step "true"
 
     assert_status 0 "$STATUS" "a failed download is a warning, not a failed install"
-    assert_contains "$(cat "$LOG")" "git clone --depth 1 --filter=blob:none --sparse https://github.com/dharmx/walls.git" "the pack should be fetched from its repository"
+    assert_contains "$(cat "$LOG")" "git clone --depth 1 --filter=blob:none --sparse https://github.com/caelestia-kde/wallpaper-collection.git" "the pack should be fetched from its repository"
     assert_contains "$OUT" "Failed to clone" "and the failure reported"
     rm -rf "$MACHINE"
 }

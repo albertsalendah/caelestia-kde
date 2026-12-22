@@ -50,8 +50,6 @@ MouseArea {
     readonly property alias backgroundItem: menu
     readonly property alias submenuPanel: submenu
     property bool transparentBackground: false
-    // Unfold sideways from the anchor with a short, non-overshooting curve
-    // instead of dropping down.
     property bool revealHorizontal: false
     property var submenuRow: null
     property var submenuItems: []
@@ -167,11 +165,11 @@ MouseArea {
         expanded = false;
     }
 
-    on_MenuHChanged: Qt.callLater(updateFlipY)
-    onAutoFlipYChanged: Qt.callLater(updateFlipY)
-    onAttachToChanged: Qt.callLater(updateFlipY)
-    onParentChanged: Qt.callLater(updateFlipY)
-    Component.onCompleted: Qt.callLater(updateFlipY)
+    on_MenuHChanged: flipUpdate.restart()
+    onAutoFlipYChanged: flipUpdate.restart()
+    onAttachToChanged: flipUpdate.restart()
+    onParentChanged: flipUpdate.restart()
+    Component.onCompleted: flipUpdate.restart()
 
     onExpandedChanged: {
         if (expanded) {
@@ -230,8 +228,6 @@ MouseArea {
         }
     }
 
-    // The menu lives outside the item it is attached to, so it would outlast a
-    // drawer or popout that hides that item. Close it along with the item.
     Connections {
         function onVisibleChanged(): void {
             if (!root.attachTo || !root.attachTo.visible) {
@@ -243,6 +239,15 @@ MouseArea {
 
         enabled: root.expanded
         target: root.attachTo
+    }
+
+    // A delegate can disappear before layout settles. Keep the deferred
+    // measurement owned by its menu so it is cancelled on destruction.
+    Timer {
+        id: flipUpdate
+
+        interval: 0
+        onTriggered: root.updateFlipY()
     }
 
     Timer {
@@ -277,12 +282,12 @@ MouseArea {
 
         a: root.parent
         b: root.attachTo
-        onTransformChanged: Qt.callLater(root.updateFlipY)
+        onTransformChanged: flipUpdate.restart()
     }
 
     Connections {
         function onHeightChanged() {
-            Qt.callLater(root.updateFlipY);
+            flipUpdate.restart();
         }
 
         target: root.parent
@@ -308,7 +313,7 @@ MouseArea {
                 off -= width;
             const pt = item.mapToItem(root.parent, off, 0);
             // A menu inside a window (Nexus) is cut off at the window's edge: keep it inside.
-            return root.clampSpan((pt ? pt.x : 0) + root.marginX, menu.implicitWidth, root.parent.width, Tokens.padding.extraSmall);
+            return root.clampSpan((pt ? pt.x : 0) + root.marginX, Math.max(menu.implicitWidth, menu.width), root.parent.width, Tokens.padding.extraSmall);
         }
         y: {
             watcher.transform;
@@ -319,7 +324,7 @@ MouseArea {
             if (root.thisSideY === Menu.Bottom)
                 off -= height;
             const pt = item.mapToItem(root.parent, 0, off);
-            return root.clampSpan((pt ? pt.y : 0) + root.marginY, menu.implicitHeight, root.parent.height, Tokens.padding.extraSmall);
+            return root.clampSpan((pt ? pt.y : 0) + root.marginY, Math.max(menu.implicitHeight, menu.height), root.parent.height, Tokens.padding.extraSmall);
         }
 
         radius: Tokens.rounding.large
@@ -344,8 +349,6 @@ MouseArea {
         }
 
         StyledRect {
-            // Sideways, the content stays pinned to the edge the menu grows
-            // from and trails it by a few pixels while the panel unfolds.
             x: {
                 if (!root.revealHorizontal)
                     return 0;
@@ -411,8 +414,6 @@ MouseArea {
         property string vAnchor: "none"
         property string hAnchor: opensRight ? "left" : "right"
 
-        /* Same stacking and backdrop as the menu itself: over it, and drawn by
-           whoever paints the menu background when that one is transparent. */
         z: root.z + 1
         radius: Tokens.rounding.large
         level: root.transparentBackground ? 0 : 2
@@ -545,6 +546,7 @@ MouseArea {
             bottomRightRadius: index === lastIndex ? Tokens.rounding.medium : radius
 
             color: "transparent"
+            opacity: (item.modelData?.enabled ?? true) ? 1 : 0.45
 
             Behavior on radius {
                 Anim {}
@@ -557,7 +559,7 @@ MouseArea {
                 bottomRightRadius: parent.bottomRightRadius
 
                 color: Colours.palette.m3onSurface
-                disabled: !(root?.expanded ?? false)
+                disabled: !(root?.expanded ?? false) || !(item.modelData?.enabled ?? true)
                 onContainsMouseChanged: {
                     if (!containsMouse || item.inSubmenu)
                         return;
@@ -585,13 +587,9 @@ MouseArea {
                 anchors.margins: Tokens.padding.medium
                 spacing: Tokens.spacing.small
 
-                MaterialIcon {
-                    Layout.alignment: Qt.AlignVCenter
-                    // Without this, a layout keeps the last width of an icon that is cleared
-                    // (an empty text has no implicit width), so a row that loses its check mark
-                    // stays indented.
-                    Layout.preferredWidth: implicitWidth
-                    text: item.modelData?.icon ?? ""
+                MenuLeadingIcon {
+                    preview: item.modelData?.preview ?? ""
+                    icon: item.modelData?.icon ?? ""
                     color: Colours.palette.m3onSurfaceVariant
                 }
 

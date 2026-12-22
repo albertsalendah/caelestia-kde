@@ -60,7 +60,7 @@ test_reordering_icons_still_moves_the_model() {
     local area
     area="$(awk '/id: dropArea/ { on = 1 } on { print } on && /^    }$/ { exit }' "$ITEM")"
 
-    assert_contains "$area" 'DockManager.moveTile(root.screenName, from, to);' "the reorder is still there"
+    assert_contains "$area" 'DockManager.moveTile(root.screenName, from, to, root.sourcePanel);' "the reorder is still there"
 }
 
 test_the_raise_goes_through_kwin_when_it_is_the_compositor() {

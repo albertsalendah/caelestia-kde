@@ -32,7 +32,14 @@ tweak_disable_kde_osd() {
         skip "Independent session: the KDE popups stay as they are (Plasma sessions keep theirs, Caelestia draws its own)."
         return 0
     fi
-    fresh_install_only "the KDE OSD settings" || return 0
+    if [[ "${CAELESTIA_FRESH_INSTALL:-0}" != "1" ]]; then
+        local current
+        current="$(kreadconfig6 --file plasmarc --group "OSD" --key "Enabled" 2>/dev/null || true)"
+        if [[ -n "$current" ]]; then
+            skip "KDE OSD setting already configured - leaving it alone."
+            return 0
+        fi
+    fi
     info "Disabling KDE OSD popups (volume/brightness)..."
 
     kwriteconfig6 --file plasmarc --group "OSD" --key "Enabled" "false" 2>/dev/null || true
@@ -178,13 +185,48 @@ tweak_default_scheme() {
 }
 
 
+login_shell_entry() {
+    local candidate="$1"
+    local shells_file="${CAELESTIA_SHELLS_FILE:-/etc/shells}"
+    local entry canonical_candidate canonical_entry
+
+    canonical_candidate="$(readlink -f -- "$candidate" 2>/dev/null || printf '%s\n' "$candidate")"
+    if [[ ! -r "$shells_file" ]]; then
+        printf '%s\n' "$canonical_candidate"
+        return 0
+    fi
+
+    # pam_shells compares the passwd shell literally against /etc/shells, so never hand it a
+    # symlinked path such as /usr/sbin/zsh when the list only names /usr/bin/zsh.
+    while IFS= read -r entry || [[ -n "$entry" ]]; do
+        [[ -z "$entry" || "$entry" == \#* ]] && continue
+        if [[ "$entry" == "$candidate" || "$entry" == "$canonical_candidate" ]]; then
+            printf '%s\n' "$entry"
+            return 0
+        fi
+        canonical_entry="$(readlink -f -- "$entry" 2>/dev/null || printf '%s\n' "$entry")"
+        if [[ "$canonical_entry" == "$canonical_candidate" ]]; then
+            printf '%s\n' "$entry"
+            return 0
+        fi
+    done < "$shells_file"
+
+    return 1
+}
+
 tweak_default_shell() {
     local target_shell="${DEFAULT_SHELL:-fish}"
     info "Setting default shell to $target_shell..."
 
     if command -v "$target_shell" >/dev/null 2>&1; then
-        local shell_path
+        local shell_path login_shell
         shell_path="$(command -v "$target_shell")"
+        if login_shell="$(login_shell_entry "$shell_path")"; then
+            shell_path="$login_shell"
+        else
+            warn "$shell_path is not listed in /etc/shells. Skipping login shell change."
+            login_shell=""
+        fi
 
         local current_shell
         current_shell="$(getent passwd "$(id -un)" | cut -d: -f7)"
@@ -192,10 +234,17 @@ tweak_default_shell() {
             current_shell="$SHELL"
         fi
 
-        if [[ "$current_shell" == "$shell_path" ]]; then
+        if [[ -z "$login_shell" ]]; then
+            :
+        elif [[ "$current_shell" == "$login_shell" ]]; then
             info "Shell is already set to $shell_path. Skipping chsh."
-        else
-            caelestia_sudo_quiet chsh -s "$shell_path" "$(id -un)" 2>/dev/null || warn "Failed to change shell without prompting. You may need to run 'sudo chsh -s $shell_path $(id -un)' manually."
+        elif fresh_install_only "the login shell"; then
+            local shell_state="${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/previous_shell.txt"
+            if [[ -n "$current_shell" && ! -f "$shell_state" ]]; then
+                mkdir -p "$(dirname -- "$shell_state")"
+                printf '%s\n' "$current_shell" > "$shell_state" 2>/dev/null || true
+            fi
+            caelestia_sudo_quiet chsh -s "$login_shell" "$(id -un)" 2>/dev/null || warn "Failed to change shell without prompting. You may need to run 'sudo chsh -s $login_shell $(id -un)' manually."
         fi
 
         local konsole_profile_dir="$HOME/.local/share/konsole"
@@ -222,56 +271,26 @@ tweak_default_shell() {
 }
 
 tweak_default_terminal() {
-    # The shell's terminal setting defaults to foot, compiled into its plugin. When foot is
-    # not installed but Konsole is, record Konsole in shell.json instead. A terminal the user
-    # already chose is kept, and so is foot on a machine that has it.
-    if has_command foot || ! has_command konsole; then
-        info "Leaving the shell's default terminal alone."
+    if independent_session_applies; then
+        skip "Independent session: the shell already opens Konsole; KDE's global terminal setting is left alone."
         return 0
     fi
-
-    local config="${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/shell.json"
-    mkdir -p "$(dirname "$config")"
-
-    local result
-    if ! result="$(python3 - "$config" 2>/dev/null <<'EOF'
-import json, os, sys
-
-path = sys.argv[1]
-data = {}
-if os.path.exists(path):
-    with open(path, encoding="utf-8") as f:
-        text = f.read().strip()
-    if text:
-        data = json.loads(text)
-apps = data.setdefault("general", {}).setdefault("apps", {})
-if "terminal" in apps:
-    print("kept")
-    sys.exit(0)
-apps["terminal"] = ["konsole"]
-tmp = path + ".new"
-with open(tmp, "w", encoding="utf-8") as f:
-    json.dump(data, f, indent=4)
-    f.write("\n")
-os.replace(tmp, path)
-print("set")
-EOF
-    )"; then
-        warn "Could not read $config, so the default terminal was not set. Choose it in Settings > Apps."
-        return 0
-    fi
-
-    if [[ "$result" == "set" ]]; then
-        ok "Konsole is the shell's default terminal."
-    else
-        info "A terminal is already chosen in shell.json. Keeping it."
-    fi
+    fresh_install_only "the default terminal" || return 0
+    info "Setting Konsole as the default terminal..."
+    kwriteconfig6 --file kdeglobals --group General --key TerminalApplication "konsole" 2>/dev/null || true
+    kwriteconfig6 --file kdeglobals --group General --key TerminalService "org.kde.konsole.desktop" 2>/dev/null || true
+    ok "Konsole set as the default terminal."
 }
-
 tweak_user_avatar_symlinks() {
     if [[ -e "$HOME/.face.icon" || -L "$HOME/.face.icon" ]]; then
         # shellcheck disable=SC2088
         info "~/.face.icon already exists. Skipping avatar setup."
+        return 0
+    fi
+
+    if [[ -e "$HOME/.face" ]] && [[ ! -L "$HOME/.face" ]]; then
+        # shellcheck disable=SC2088
+        info "~/.face is a file of your own. Skipping avatar setup."
         return 0
     fi
 

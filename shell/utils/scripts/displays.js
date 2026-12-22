@@ -60,6 +60,7 @@ function parseOutputs(text) {
             source: typeof o.replicationSource === "number" ? o.replicationSource : 0,
             out: {
                 name: o.name,
+                connected: true,
                 enabled: !!o.enabled,
                 currentModeId: o.currentModeId !== undefined ? String(o.currentModeId) : "",
                 scale: typeof o.scale === "number" ? o.scale : 1,

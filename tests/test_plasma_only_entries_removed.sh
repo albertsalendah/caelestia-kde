@@ -23,7 +23,7 @@ migrate() {
     # migrate <saved entries as a JS array>: the store's real migrateEntries, run in node.
     local body name
     body=""
-    for name in defaultWidgetEntries widgetGroupEntry isWidgetAction defaultCreateNewEntries createNewGroupEntry migrateEntries; do
+    for name in defaultWidgetEntries widgetGroupEntry isWidgetAction createNewEntry migrateEntries; do
         body="$body
 $(awk -v n="$name" '$0 ~ "^    function " n "\\(" { on = 1 } on { print } on && /^    }$/ { exit }' "$STORE")"
     done
@@ -44,10 +44,10 @@ test_the_desktop_menu_has_no_plasma_edit_mode_entry() {
 
 test_a_saved_menu_loses_the_entry_and_keeps_its_order() {
     have_node || { skip_test "node is not installed"; return 0; }
-    assert_eq "paste arrange_icons next_wallpaper" \
+    assert_eq "paste create_new arrange_icons next_wallpaper" \
         "$(migrate "[{id:'paste',type:'default',action:'Paste'},{id:'arrange_icons',type:'default',action:'ArrangeIcons'},{id:'enter_edit_mode',type:'default',action:'EnterEditMode',enabled:true},{id:'next_wallpaper',type:'default'}]")" \
         "the saved entry is dropped, nothing else moves"
-    assert_eq "c:mine" "$(migrate "[{id:'c:mine',type:'custom'}]")" "a custom entry is left alone"
+    assert_eq "create_new c:mine" "$(migrate "[{id:'c:mine',type:'custom'}]")" "a custom entry is left alone"
 }
 
 test_the_desktop_page_has_no_disable_switch_and_starts_with_the_icons_row() {
@@ -56,8 +56,7 @@ test_the_desktop_page_has_no_disable_switch_and_starts_with_the_icons_row() {
     assert_not_contains "$page" 'Disable Quickshell Desktop' "no switch"
     assert_not_contains "$page" 'syncKdeWallpaperLayout' "nothing asks for the Plasma layout sync"
     assert_not_contains "$page" 'disableQuickshellDesktop = checked' "nothing writes the key"
-    assert_contains "$(grep -m1 -A4 'ToggleRow {' "$SETTINGS_PAGE")" 'first: true' "the first switch opens the group"
-    assert_contains "$(grep -m1 -A4 'ToggleRow {' "$SETTINGS_PAGE")" 'Show Desktop Icons' "and it is the icons row"
+    assert_contains "$(grep -m1 -A4 'ToggleRow {' "$SETTINGS_PAGE")" 'Show desktop icons' "and it is the icons row"
     assert_eq "0" "$(grep -c 'Disable Quickshell Desktop' "$INDEX")" "the search index has no row for it"
 }
 
@@ -82,7 +81,6 @@ test_the_addons_page_no_longer_points_at_the_removed_entry() {
     local page
     page="$(cat "$ADDONS_PAGE")"
     assert_not_contains "$page" 'Edit Plasma Widgets' "no hint that names it"
-    assert_contains "$(grep -B9 'Hide on all monitors' "$ADDONS_PAGE")" 'last: true' "the row above it closes the group"
 }
 
 test_the_key_and_what_reads_it_are_left_alone() {

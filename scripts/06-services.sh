@@ -2,9 +2,16 @@
 
 set -euo pipefail
 
+if [[ -n "${BUNDLE_DIR:-}" ]]; then
+    source "$BUNDLE_DIR/scripts/lib/privileges.sh"
+else
+    __caelestia_lib_dir="${BASH_SOURCE[0]%/*}"
+    [[ "$__caelestia_lib_dir" != "${BASH_SOURCE[0]}" ]] || __caelestia_lib_dir="."
+    source "$__caelestia_lib_dir/lib/privileges.sh"
+    unset __caelestia_lib_dir
+fi
 source "$(dirname "${BASH_SOURCE[0]}")/lib/install-kind.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/log.sh"
-source "$(dirname "${BASH_SOURCE[0]}")/lib/privileges.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/install-fs.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/virtual-desktops.sh"
 
@@ -115,9 +122,6 @@ configure_quick_share() {
         return 0
     fi
 
-    # The port the service listens on, read from the file the plugin build bakes it in
-    # from: the rule below has to open the port the listener actually binds, and a second
-    # copy of the number here is what would let the two drift apart.
     port="$(<"$port_file")"
     if ! [[ "$port" =~ ^[0-9]+$ ]]; then
         warn "Quick Share's transfer port in $port_file is not a port number; it may not be able to receive."

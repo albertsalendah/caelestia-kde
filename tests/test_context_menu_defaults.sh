@@ -69,7 +69,7 @@ test_the_store_and_the_nexus_page_both_use_it() {
 
 test_nexus_no_longer_names_a_kde_desktop() {
     assert_eq "0" "$(cat "$DICT" "$REPO_ROOT/shell/modules/nexus/PageRowIndex.qml" | grep -c 'KDE Desktop')" "the category text follows the removed switch"
-    assert_contains "$(cat "$DICT")" 'description: qsTr("Desktop, addons, tiling")' "the category's subtitle"
+    assert_contains "$(cat "$DICT")" 'description: qsTr("Desktop, icons, tiling, overview")' "the category's subtitle"
 }
 
 run_tests

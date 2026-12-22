@@ -264,9 +264,9 @@ category_block() {
 
 test_the_page_is_a_page_of_system_and_services() {
     local block
-    block="$(category_block services)"
+    block="$(category_block system)"
     assert_ne "" "$block" "the System & Services category must be in the registry"
-    assert_contains "$block" 'key: "power"' "Power is a page of the System & Services category"
+    assert_contains "$block" 'key: "power"' "Power is a page of the System category"
     assert_contains "$block" 'component: Component { PowerPage {} }' "and it opens the power page"
     assert_contains "$block" 'status: qsTr("Power profile, screen dimming, screen off, suspend")' "with the card text the page had"
     assert_contains "$(cat "$SHELL_DIR/modules/nexus/PageRowIndex.qml")" 'label: qsTr("Power profile")' "its rows are in the search index"

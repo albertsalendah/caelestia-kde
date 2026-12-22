@@ -8,6 +8,9 @@ import Quickshell.Io
 import Caelestia
 import Caelestia.Config
 import qs.services
+import "../modules/nexus/common/updateModel.js" as UpdateModel
+import "../modules/nexus/common/updateRecords.js" as UpdateRecords
+import qs.utils
 
 Singleton {
     id: root
@@ -23,6 +26,8 @@ Singleton {
     property var commits: []
     property var availableBranches: ["main", "dev"]
     property var availableVersions: []
+    readonly property string latestTag: root.availableVersions.length > 0 ? root.availableVersions[0] : ""
+    readonly property string updateTarget: root.versionSummaryMode ? root.latestTag : (root.commits.length > 0 ? (root.commits[0].fullHash || root.commits[0].hash) : "")
     property int pendingCount: 0
     property bool versionSummaryMode: false
     property string currentVersion: "unknown"
@@ -33,10 +38,24 @@ Singleton {
     property string forkSource: ""
     property string forkBranch: ""
     readonly property string sourceLabel: forkSource.replace(/^https?:\/\/[^/]+\//, "").replace(/\.git$/, "")
+    property alias systemUpdate: updaterSettings.systemUpdate
+    readonly property var installedIdentity: UpdateModel.installedIdentity(root.commits, root.installedCommitHash)
+    readonly property var newestIdentity: root.versionSummaryMode ? null : UpdateModel.newestIdentity(root.commits)
+    readonly property string installedShort: {
+        if (root.installedIdentity !== null && root.installedIdentity !== undefined)
+            return root.installedIdentity.short;
+        return root.installedCommitHash.substring(0, 7);
+    }
+    readonly property int loadedCommitCount: root.commits.length
+    property string sinceTag: ""
+    property int sinceCount: 0
+    property var rangeCounts: ({
+        total: 0,
+        features: 0,
+        fixes: 0,
+        other: 0
+    })
 
-    /// Whether this install came from a package. The updater hands that install to the
-    /// package manager, so its "update" is a system upgrade and does not restart the
-    /// shell - both facts the card has to state rather than assume the other way round.
     property bool packagedUpdate: false
 
     /// What the last finished update recorded, and what a staging run downloaded. The
@@ -46,17 +65,24 @@ Singleton {
     property string lastResultLabel: ""
     property string lastResultCode: ""
     property bool lastResultLogout: false
+    /// The record outlives the restart, so only a fresh one is announced.
+    property double lastResultAtMs: 0
     property string stagedLabel: ""
+    /// Kept so the next report replaces it instead of stacking.
+    property var noticeNotification: null
 
-    /// What the running updater is doing, from the record it writes as it goes. The
-    /// terminal that starts it may not be watched, and the shell that started it is
-    /// restarted by the end, so this file is what the pane can show.
     property int progressIndex: 0
     property int progressTotal: 0
     property string progressText: ""
     property double progressAtMs: 0
 
     readonly property real progressFraction: root.progressTotal > 0 ? Math.min(1, root.progressIndex / root.progressTotal) : 0
+
+    /// The update restarts the shell, so the window covers a start just after the record.
+    readonly property int resultAnnounceWindowMs: 180000
+
+    /// The shell may still be starting when the timer writes a notice.
+    readonly property int noticeWindowMs: 600000
 
     readonly property string stateDir: `${Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state"}/caelestia`
 
@@ -67,6 +93,14 @@ Singleton {
     property double lastCheckMs: 0
     property double lastCheckSuccessMs: 0
     property string checkError: ""
+
+    property double latestReleaseMs: 0
+    property double deferredUntilMs: 0
+    property string deferredTarget: ""
+    property string verifyStatus: ""
+    property string verifyCheck: ""
+    property var logLines: []
+    property bool localOffBranch: false
 
     property int checkIntervalMs: 1800000
 
@@ -80,18 +114,53 @@ Singleton {
     property double _handoffStartedMs: 0
     property bool _reloadQueued: false
 
-    property alias systemUpdate: updaterSettings.systemUpdate
-
     readonly property int handoffProbeIntervalMs: 2000
     readonly property int handoffGraceMs: 10000
     readonly property bool checkingEnabled: GlobalConfig.general.checkUpdates
     readonly property bool checkFailed: root.checkError !== ""
     readonly property bool everChecked: root.lastCheckSuccessMs > 0
 
+    readonly property string checkHelper: 'H="$(command -v caelestia-check-updates 2>/dev/null || true)"; [ -n "$H" ] || H="$HOME/.local/bin/caelestia-check-updates"; [ -x "$H" ] || { echo "FAIL|The update checker is missing from this install"; exit 1; }; exec "$H" "$@"'
+
+    readonly property bool securityUpdate: {
+        const pattern = /cve-\d+|(?:^|[^a-z])security/i;
+        const count = root.versionSummaryMode ? Math.min(1, root.commits.length) : Math.min(root.commits.length, root.pendingCount);
+        for (let i = 0; i < count; i++) {
+            const commit = root.commits[i] || {};
+            if (pattern.test(commit.subject || "") || pattern.test(commit.details || ""))
+                return true;
+        }
+        return false;
+    }
+
+    /// What the phase model needs to know, gathered where the state lives so a new piece
+    /// of it is added here rather than in every surface that describes an update.
+    readonly property var flowState: ({
+        checking: root.checkingUpdates,
+        checkFailed: root.checkFailed,
+        hasUpdate: root.hasUpdate,
+        versionMode: root.versionSummaryMode,
+        latestDateMs: root.latestReleaseMs,
+        deferredUntilMs: root.deferredUntilMs,
+        deferredTarget: root.deferredTarget,
+        staged: root.stagedLabel !== "",
+        progressIndex: root.progressIndex,
+        progressTotal: root.progressTotal,
+        progressAtMs: root.progressAtMs,
+        handoff: root.handoff === UpdateChecker.Handoff.Running ? "running" : root.handoff === UpdateChecker.Handoff.Pending ? "pending" : "none",
+        resultStatus: root.lastResultStatus,
+        resultLogout: root.lastResultLogout,
+        verifyStatus: root.verifyStatus,
+        security: root.securityUpdate,
+        offBranch: root.localOffBranch,
+        checkingEnabled: root.checkingEnabled,
+        versionKnown: root.currentVersion !== "" && root.currentVersion !== "unknown"
+    })
+
     function clampBranch(branch: string): string {
         // A fork has one channel: the branch the install was made from.
-        if (forkSource !== "")
-            return forkBranch;
+        if (root.forkSource !== "")
+            return root.forkBranch;
         return (branch === "dev" || branch === "main") ? branch : "main";
     }
 
@@ -105,14 +174,23 @@ Singleton {
         return [...env, ...command];
     }
 
-    /// The same run, stopped after the download. Applying it stays a separate decision.
     function stageArgs(version): list<string> {
         const args = root.updaterArgs(version);
-        return [args[0], "--stage", ...args.slice(1)];
+        const after = args.indexOf("caelestia-update") + 1;
+        return [...args.slice(0, after), "--stage", ...args.slice(after)];
     }
 
-    function markStaged(version): void {
-        root.stagedLabel = version === undefined ? "" : version;
+    function defer(target, untilMs, reason): void {
+        Quickshell.execDetached(["sh", "-c",
+            'mkdir -p "$1" && printf "%s|%s|%s\\n" "$2" "$3" "$4" > "$1/deferral"',
+            "--", root.stateDir, target || "", String(Math.floor((untilMs || 0) / 1000)), reason || ""]);
+    }
+
+    /// Putting an update off is always the same offer, so the window is decided here rather
+    /// than in each surface that shows the button.
+    function deferLater(target): void {
+        const what = target === undefined || target === null || target === "" ? root.updateTarget : target;
+        root.defer(what, Date.now() + 24 * 60 * 60 * 1000, "later");
     }
 
     function clearResult(): void {
@@ -120,10 +198,11 @@ Singleton {
         root.lastResultLabel = "";
         root.lastResultCode = "";
         root.lastResultLogout = false;
+        root.lastResultAtMs = 0;
         Quickshell.execDetached(["rm", "-f", `${root.stateDir}/last-update`]);
     }
 
-    /// A record is `status|label|code|logout`, written by caelestia-update when it finished.
+    /// `status|label|code|logout|time`; a record from before the time field is never announced.
     function parseRecord(line): var {
         const parts = line.trim().split("|");
         if (parts.length < 2 || parts[0] === "")
@@ -132,8 +211,81 @@ Singleton {
             status: parts[0],
             label: parts[1],
             code: parts.length > 2 ? parts[2] : "",
-            logout: parts.length > 3 && parts[3] === "1"
+            logout: parts.length > 3 && parts[3] === "1",
+            atMs: parts.length > 4 ? (parseFloat(parts[4]) || 0) * 1000 : 0
         };
+    }
+
+    /// Worded here rather than in the updater so it can be translated.
+    function announceResult(): void {
+        if (root.lastResultStatus === "" || root.lastResultAtMs <= 0)
+            return;
+        if (Date.now() - root.lastResultAtMs > root.resultAnnounceWindowMs)
+            return;
+
+        const card = UpdateStatus.current;
+        Notifs.addShellNotification({
+            appName: qsTr("Caelestia"),
+            summary: card.title,
+            body: card.detail,
+            materialIcon: card.icon
+        });
+    }
+
+    /// `commits|packages|branch|time|version|newest`; the newest commit's title is free text, so it is last.
+    function parseNotice(line): var {
+        const parts = line.trim().split("|");
+        if (parts.length < 4)
+            return null;
+        return {
+            commits: parseInt(parts[0]) || 0,
+            packages: parseInt(parts[1]) || 0,
+            branch: parts[2] || "",
+            atMs: (parseFloat(parts[3]) || 0) * 1000,
+            version: parts[4] || "",
+            newest: parts.length > 5 ? parts.slice(5).join("|") : ""
+        };
+    }
+
+    function announcePending(notice): void {
+        if (notice === null || (notice.commits === 0 && notice.packages === 0))
+            return;
+        if (Date.now() - notice.atMs > root.noticeWindowMs)
+            return;
+
+        const release = notice.branch === "main" && notice.version !== "";
+        const commits = qsTr("%n commit(s) on %1", "", notice.commits).arg(notice.branch);
+        const packages = qsTr("%n package(s)", "", notice.packages);
+        let title;
+        let body;
+        if (notice.commits > 0 && notice.packages > 0) {
+            title = qsTr("Caelestia and system updates");
+            body = release ? qsTr("Caelestia %1, %2.").arg(notice.version).arg(packages) : qsTr("%1, %2.").arg(commits).arg(packages);
+        } else if (notice.commits > 0 && release) {
+            title = qsTr("Caelestia %1 is out").arg(notice.version);
+            body = qsTr("Install it from the Updates page.");
+        } else if (notice.commits > 0) {
+            title = qsTr("Caelestia update");
+            body = notice.newest !== "" ? qsTr("%1. Newest: %2").arg(commits).arg(notice.newest) : qsTr("%1.").arg(commits);
+        } else {
+            title = qsTr("System updates");
+            body = qsTr("%1.").arg(packages);
+        }
+
+        if (root.noticeNotification)
+            root.noticeNotification.close();
+
+        root.noticeNotification = Notifs.addShellNotification({
+            appName: qsTr("Caelestia"),
+            summary: title,
+            body: body,
+            materialIcon: "system_update_alt",
+            actions: [{
+                    identifier: "run",
+                    text: qsTr("Install updates"),
+                    invoke: () => Quickshell.execDetached([Paths.bin("caelestia"), "shell", "toggleNexus"])
+                }]
+        });
     }
 
     // The updater runs in a terminal this shell only spawns, so the lock
@@ -164,6 +316,32 @@ Singleton {
         root.startCheck("", false);
     }
 
+    function applyCheck(state): void {
+        root.forkSource = state.forkSource;
+        root.forkBranch = state.forkBranch;
+        root.availableBranches = state.branches;
+        if (root.forkSource !== "")
+            root.currentBranch = root.forkBranch;
+        else if (!root.availableBranches.includes(root.currentBranch))
+            root.currentBranch = "main";
+        root.checkError = state.error;
+        root.currentVersion = state.currentVersion;
+        root.previousVersion = state.previousVersion;
+        root.commits = state.commits;
+        root.availableVersions = state.versions;
+        root.installedCommitHash = state.installedHash;
+        root.sinceTag = state.sinceTag;
+        root.sinceCount = state.sinceCount;
+        root.rangeCounts = state.rangeCounts;
+        root.devCommitOffset = state.commitCount;
+        root.hasMoreCommits = state.hasMore;
+        root.localOffBranch = state.localOffBranch;
+        root.pendingCount = state.pendingCount;
+        root.hasUpdate = state.hasUpdate;
+        root.latestReleaseMs = state.latestMs;
+        root.versionSummaryMode = state.versionMode;
+    }
+
     function startCheck(branch, manual) {
         // Only an automatic check honours the periodic-check setting: a user who
         // presses Check must get an answer even with checking switched off,
@@ -173,317 +351,17 @@ Singleton {
         // Only an explicit branch pick re-points the tracked update channel;
         // background checks must not fight the channel the updater recorded from
         // the tree it actually installed (issue #565).
-        if (branch !== "")
-            root.currentBranch = root.clampBranch(branch);
-        else
-            root.currentBranch = root.clampBranch(root.currentBranch);
-        const persistBranch = branch !== "";
+        root.currentBranch = root.clampBranch(branch === "" ? root.currentBranch : branch);
         checkingUpdates = true;
         checkError = "";
         devCommitOffset = 0;
         hasMoreCommits = false;
         checkClaudeCodeUpdate();
 
-        let bashCmd = `
-    CURRENT_BRANCH="$1"
-    LOCAL_COMMIT="$(cat \"$HOME/.config/quickshell/caelestia/.current_commit\" 2>/dev/null || true)"
-
-UPSTREAM_REPO="https://github.com/caelestia-kde/caelestia.git"
-LEGACY_UPSTREAM_REPO="https://github.com/ladybug-me/caelestia-kde.git"
-REPO_URL="$UPSTREAM_REPO"
-IS_FORK=0
-FORK_BRANCH=""
-RECORDED_SOURCE="$(head -n 1 "$HOME/.config/quickshell/caelestia/.update_source" 2>/dev/null | tr -d '[:space:]')"
-RECORDED_LOWER="$(printf '%s' "$RECORDED_SOURCE" | tr 'A-Z' 'a-z')"
-if [ -n "$RECORDED_SOURCE" ] && [ "$RECORDED_LOWER" != "$(printf '%s' "$UPSTREAM_REPO" | tr 'A-Z' 'a-z')" ] && [ "$RECORDED_LOWER" != "$(printf '%s' "$LEGACY_UPSTREAM_REPO" | tr 'A-Z' 'a-z')" ]; then
-    # An install made from a fork follows the branch it was made from, in that fork.
-    REPO_URL="$RECORDED_SOURCE"
-    IS_FORK=1
-    FORK_BRANCH="$(head -n 1 "$HOME/.config/quickshell/caelestia/.update_branch" 2>/dev/null | tr -d '[:space:]')"
-    if [ "$FORK_BRANCH" = "HEAD" ]; then
-        FORK_BRANCH=""
-    fi
-    CURRENT_BRANCH="$FORK_BRANCH"
-fi
-echo "SOURCE|$IS_FORK|$REPO_URL|$FORK_BRANCH"
-if [ "$IS_FORK" = 1 ] && [ -z "$FORK_BRANCH" ]; then
-    exit 0
-fi
-
-ALLOWED_BRANCHES="main dev"
-if [ "$IS_FORK" = 1 ]; then
-    ALLOWED_BRANCHES="$FORK_BRANCH"
-fi
-# One lookup for every channel: asking per branch meant a single failed
-# request looked like the branch was gone, and the tracked channel was
-# silently re-pointed at main (#1327).
-REMOTE_HEADS_FAILED=0
-REMOTE_HEADS="$(git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=20 ls-remote --heads "$REPO_URL" $ALLOWED_BRANCHES 2>/dev/null)" || REMOTE_HEADS_FAILED=1
-if [ "$REMOTE_HEADS_FAILED" = 1 ]; then
-    # The lookup itself failed. No answer is not the same as an empty one: a branch that is gone
-    # gives no lines and a good exit status.
-    echo "FAIL|GitHub is unreachable"
-    exit 1
-fi
-LIVE_ALLOWED_BRANCHES=""
-for b in $ALLOWED_BRANCHES; do
-    if printf '%s\n' "$REMOTE_HEADS" | grep -q "refs/heads/$b$"; then
-        LIVE_ALLOWED_BRANCHES="$LIVE_ALLOWED_BRANCHES,$b"
-    fi
-done
-LIVE_ALLOWED_BRANCHES="$(printf '%s' "$LIVE_ALLOWED_BRANCHES" | sed 's/^,//')"
-if [ -z "$LIVE_ALLOWED_BRANCHES" ]; then
-    if [ "$IS_FORK" = 1 ]; then
-        # A fork has no main to fall back to; its branch is gone, so there is nothing to check.
-        echo "BRANCHES|"
-        exit 0
-    fi
-    echo "FAIL|None of the update channels exist upstream"
-    exit 1
-fi
-echo "BRANCHES|$LIVE_ALLOWED_BRANCHES"
-
-if ! echo ",$LIVE_ALLOWED_BRANCHES," | grep -q ",$CURRENT_BRANCH,"; then
-    CURRENT_BRANCH="main"
-fi
-
-if [ "$IS_FORK" != 1 ] && ! echo ",main,dev," | grep -q ",$CURRENT_BRANCH,"; then
-    CURRENT_BRANCH="main"
-fi
-
-STATE_HELPER=""
-for candidate in \
-    "\${CAELESTIA_LIB_DIR:-}/update-state.sh" \
-    "$HOME/.local/lib/caelestia/update-state.sh" \
-    "/usr/share/caelestia/scripts/lib/update-state.sh"; do
-    if [ -r "$candidate" ]; then
-        STATE_HELPER="$candidate"
-        break
-    fi
-done
-if [ -n "$STATE_HELPER" ]; then
-    . "$STATE_HELPER"
-fi
-if [ "$2" = "1" ] && command -v update_state_set_branch >/dev/null 2>&1; then
-    update_state_set_branch "$HOME/.config/quickshell/caelestia" "$CURRENT_BRANCH" || true
-fi
-REPO="$HOME/.cache/caelestia-update-repo"
-# The cache has to be a clone of this install's repository; one made for another is dropped.
-if [ -d "$REPO" ] && [ "$(git -C "$REPO" remote get-url origin 2>/dev/null)" != "$REPO_URL" ]; then
-    rm -rf "$REPO"
-fi
-if [ ! -d "$REPO" ]; then
-    if ! git clone --bare --filter=blob:none "$REPO_URL" "$REPO" >/dev/null 2>&1; then
-        echo "FAIL|Couldn't clone the update repository"
-        exit 1
-    fi
-else
-    if ! git -C "$REPO" fetch --force origin "$CURRENT_BRANCH:$CURRENT_BRANCH" >/dev/null 2>&1; then
-        echo "FAIL|Couldn't fetch the latest commits"
-        exit 1
-    fi
-fi
-
-normalize_version() {
-    printf '%s' "\${1#v}"
-}
-
-resolve_version() {
-    local ref="$1"
-    local ver
-    ver="$(git -C "$REPO" show "$ref:.github/version.env" 2>/dev/null | sed -nE 's/^VERSION[[:space:]]*=[[:space:]]*([A-Za-z0-9._-]+).*/\\1/p' | head -n 1)"
-    if [ -n "$ver" ]; then
-        printf '%s' "$ver"
-        return
-    fi
-    ver="$(git -C "$REPO" describe --tags --abbrev=0 "$ref" 2>/dev/null || true)"
-    if [ -z "$ver" ]; then
-        ver="$(git -C "$REPO" show "$ref:shell/CMakeLists.txt" 2>/dev/null | sed -nE 's/.*VERSION +"?([0-9]+\\.[0-9]+\\.[0-9]+).*/\\1/p' | head -n 1)"
-    fi
-    if [ -z "$ver" ]; then
-        ver="unknown"
-    fi
-    printf '%s' "$ver"
-}
-
-if [ "$CURRENT_BRANCH" = "main" ] && [ "$IS_FORK" != 1 ]; then
-    git -C "$REPO" fetch --tags origin >/dev/null 2>&1 || true
-
-    CURRENT_VERSION_FILE="$HOME/.config/quickshell/caelestia/.current_version"
-    FROM_VERSION=""
-    if [ -f "$CURRENT_VERSION_FILE" ]; then
-        FROM_VERSION="$(sed -nE 's/^VERSION[[:space:]]*=[[:space:]]*([A-Za-z0-9._-]+).*/\\1/p' "$CURRENT_VERSION_FILE" | head -n 1)"
-    fi
-    if [ -z "$FROM_VERSION" ] && [ -n "$LOCAL_COMMIT" ]; then
-        FROM_VERSION="$(resolve_version "$LOCAL_COMMIT")"
-    fi
-    if [ -z "$FROM_VERSION" ] && [ -f "$HOME/.config/quickshell/caelestia/.github/version.env" ]; then
-        FROM_VERSION="$(sed -nE 's/^VERSION[[:space:]]*=[[:space:]]*([A-Za-z0-9._-]+).*/\\1/p' "$HOME/.config/quickshell/caelestia/.github/version.env" | head -n 1)"
-    fi
-    VER_HELPER_DIR="$CAELESTIA_LIB_DIR"
-    if [ -z "$VER_HELPER_DIR" ]; then
-        VER_HELPER_DIR=/usr/lib/caelestia
-    fi
-    if [ -z "$FROM_VERSION" ] && [ -x "$VER_HELPER_DIR/version" ]; then
-        FROM_VERSION="$("$VER_HELPER_DIR/version" -s 2>/dev/null | awk '{ sub(/,/, "", $2); print $2 }')"
-    fi
-    [ -n "$FROM_VERSION" ] || FROM_VERSION="unknown"
-    FROM_VERSION="$(normalize_version "$FROM_VERSION")"
-
-    TAG_LINES="$(git -C "$REPO" for-each-ref --sort=-creatordate --format='%(refname:short)|%(creatordate:iso8601-strict)' 'refs/tags/v*' 2>/dev/null || true)"
-    LATEST_VERSION="$(printf '%s\n' "$TAG_LINES" | sed -n '1s/|.*//p')"
-    PREVIOUS_VERSION="$(printf '%s\n' "$TAG_LINES" | sed -n '2s/|.*//p')"
-    [ -n "$LATEST_VERSION" ] || LATEST_VERSION="$FROM_VERSION"
-    [ -n "$PREVIOUS_VERSION" ] || PREVIOUS_VERSION="$LATEST_VERSION"
-    LATEST_VERSION="$(normalize_version "$LATEST_VERSION")"
-    PREVIOUS_VERSION="$(normalize_version "$PREVIOUS_VERSION")"
-    echo "META|$FROM_VERSION|$LATEST_VERSION|$PREVIOUS_VERSION"
-
-    if [ "$FROM_VERSION" != "$LATEST_VERSION" ] && [ "$FROM_VERSION" != "unknown" ] && [ -n "$LATEST_VERSION" ]; then
-        DISTANCE="$(printf '%s\n' "$TAG_LINES" | cut -d'|' -f1 | nl -v0 | awk -v local="$FROM_VERSION" '
-            $2 == local { print $1; found=1; exit }
-            END { if (!found) print -1 }
-        ')"
-        if ! [[ "$DISTANCE" =~ ^[0-9]+$ ]] || [ "$DISTANCE" -lt 1 ]; then
-            DISTANCE=0
-        fi
-        if [ "$DISTANCE" -ge 1 ]; then
-            echo "VERSION|$FROM_VERSION|$LATEST_VERSION|$DISTANCE"
-        fi
-    fi
-
-    printf '%s\n' "$TAG_LINES" | while IFS='|' read -r tag created; do
-        [ -n "$tag" ] || continue
-        echo "RELEASE_TAG|$tag|$created"
-    done
-
-    PYTHON_BIN="$(command -v python3 || command -v python || true)"
-    [ -n "$PYTHON_BIN" ] || exit 0
-
-    FROM_VERSION="$FROM_VERSION" REPO="$REPO" "$PYTHON_BIN" - <<'PY'
-import json
-import os
-import re
-import subprocess
-import sys
-import urllib.request
-
-def parse_whats_changed(text: str) -> str:
-    txt = (text or "").replace("\\r", "")
-
-    m = re.search(r"^#{2,3}\\s*What's Changed\\s*$", txt, flags=re.IGNORECASE | re.MULTILINE)
-    if m:
-        rest = txt[m.end():]
-        next_header = re.search(r"^#{2,3}\\s+", rest, flags=re.MULTILINE)
-        if next_header:
-            txt = rest[:next_header.start()]
-        else:
-            txt = rest
-    else:
-        return ""
-
-    txt = txt.strip()
-    txt = re.sub(r"\\n{3,}", "\\n\\n", txt)
-    txt = re.sub(r"[ \\t]+\\n", "\\n", txt)
-    return txt[:1600]
-
-def run_git(*args: str) -> str:
-    repo = os.getenv("REPO") or ""
-    cmd = ["git", "-C", repo, *args]
-    return subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL)
-
-def fetch_releases() -> list:
-    url = "https://api.github.com/repos/caelestia-kde/caelestia/releases?per_page=100"
-    req = urllib.request.Request(url, headers={"User-Agent": "caelestia-update-checker"})
-    try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            return json.loads(resp.read().decode("utf-8") or "[]")
-    except Exception:
-        return []
-
-try:
-    raw_tags = run_git("for-each-ref", "--sort=-creatordate", "--format=%(refname:short)|%(creatordate:iso8601-strict)", "refs/tags/v*")
-except Exception:
-    raise SystemExit(0)
-
-tags = []
-for line in (raw_tags or "").splitlines():
-    if not line.strip() or "|" not in line:
-        continue
-    tag, created = line.split("|", 1)
-    tag = tag.strip()
-    if tag:
-        tags.append({"tag": tag, "created": created.strip()})
-
-if not tags:
-    raise SystemExit(0)
-
-release_map = {}
-for rel in fetch_releases():
-    if rel.get("draft") or rel.get("prerelease"):
-        continue
-    tag = (rel.get("tag_name") or "").strip()
-    if not tag:
-        continue
-    release_map[tag] = {
-        "published": (rel.get("published_at") or "").strip(),
-        "body": parse_whats_changed(rel.get("body") or "")
-    }
-
-from_version = (os.getenv("FROM_VERSION") or "unknown").strip()
-latest = tags[0]["tag"]
-previous = tags[1]["tag"] if len(tags) > 1 else latest
-
-def norm(v):
-    return (v or "").lstrip("vV")
-
-from_version = norm(from_version)
-latest = norm(latest)
-previous = norm(previous)
-
-print(f"META|{from_version}|{latest}|{previous}")
-
-tag_names = [norm(t["tag"]) for t in tags]
-if from_version != latest and from_version != "unknown" and from_version in tag_names:
-    distance = tag_names.index(from_version)
-    if distance > 0:
-        print(f"VERSION|{from_version}|{latest}|{distance}")
-
-for t in tags:
-    tag = t["tag"]
-    rel = release_map.get(tag, {})
-    out = {
-        "tag": tag,
-        "published": rel.get("published") or t.get("created") or "",
-        "body": rel.get("body") or ""
-    }
-    print("RELEASE_JSON|" + json.dumps(out, separators=(",", ":"), ensure_ascii=False))
-PY
-else
-    DEV_LOG_LIMIT=10
-    DEV_SKIP=0
-    git -C "$REPO" log --format="COMMIT%x1f%H%x1f%h%x1f%s%x1f%an%x1f%cI%x1f%P" --skip="$DEV_SKIP" -n "$((DEV_LOG_LIMIT + 1))" "$CURRENT_BRANCH" 2>/dev/null | awk -v lim="$DEV_LOG_LIMIT" '
-        NR <= lim { print }
-        NR > lim { more = 1 }
-        END { if (more) print "MORE|1"; else print "MORE|0" }
-    '
-    if [ -n "$LOCAL_COMMIT" ] && git -C "$REPO" merge-base --is-ancestor "$LOCAL_COMMIT" "$CURRENT_BRANCH" 2>/dev/null; then
-        AHEAD_COUNT="$(git -C "$REPO" rev-list --count "$LOCAL_COMMIT..$CURRENT_BRANCH" 2>/dev/null || echo 0)"
-    else
-        AHEAD_COUNT=0
-    fi
-    [ -n "$AHEAD_COUNT" ] || AHEAD_COUNT=0
-    echo "AHEAD|$AHEAD_COUNT"
-    LOCAL_FULL="$(git -C "$REPO" rev-parse --verify --quiet "$LOCAL_COMMIT^{commit}" 2>/dev/null || true)"
-    if [ -n "$LOCAL_FULL" ] && git -C "$REPO" merge-base --is-ancestor "$LOCAL_FULL" "$CURRENT_BRANCH" 2>/dev/null; then
-        if ! git -C "$REPO" rev-list -n "$DEV_LOG_LIMIT" "$CURRENT_BRANCH" 2>/dev/null | grep -qx "$LOCAL_FULL"; then
-            git -C "$REPO" log -1 --format="LOCAL_COMMIT%x1f%H%x1f%h%x1f%s%x1f%an%x1f%cI%x1f%P" "$LOCAL_FULL" 2>/dev/null || true
-        fi
-    fi
-    echo "LOCAL|$LOCAL_COMMIT"
-fi
-`
-    gitProcess.command = ["bash", "-c", bashCmd, "update-check", currentBranch, persistBranch ? "1" : "0"];
+        const args = ["--records", "--branch", root.currentBranch, "--limit", String(root.devCommitLimit)];
+        if (branch !== "")
+            args.push("--persist");
+        gitProcess.command = ["sh", "-c", root.checkHelper, "--", ...args];
         gitProcess.running = true;
     }
 
@@ -500,26 +378,14 @@ fi
         if (root.loadingMoreCommits || !root.hasMoreCommits || (root.currentBranch !== "dev" && root.forkSource === ""))
             return;
         root.loadingMoreCommits = true;
-        const moreCmd = `
-REPO="$HOME/.cache/caelestia-update-repo"
-BRANCH="$1"
-SKIP="$2"
-LIMIT="$3"
-[ -d "$REPO" ] || exit 0
-git -C "$REPO" log --format="COMMIT%x1f%H%x1f%h%x1f%s%x1f%an%x1f%cI%x1f%P" --skip="$SKIP" -n "$((LIMIT + 1))" "$BRANCH" 2>/dev/null | awk -v lim="$LIMIT" '
-    NR <= lim { print }
-    NR > lim { more = 1 }
-    END { if (more) print "MORE|1"; else print "MORE|0" }
-'
-`;
-        moreCommitsProcess.command = ["bash", "-c", moreCmd, "load-more", root.currentBranch, String(root.devCommitOffset), String(root.devCommitLimit)];
+        moreCommitsProcess.command = ["sh", "-c", root.checkHelper, "--",
+            "--records", "--branch", root.currentBranch,
+            "--skip", String(root.devCommitOffset), "--limit", String(root.devCommitLimit), "--more"];
         moreCommitsProcess.running = true;
     }
 
     Component.onCompleted: {
         localCommitProcess.running = true;
-        // An update restarts this shell, so a fresh shell may already be sitting
-        // behind a running updater. Ask the lock rather than assume none.
         root.probeHandoff();
     }
 
@@ -536,37 +402,23 @@ git -C "$REPO" log --format="COMMIT%x1f%H%x1f%h%x1f%s%x1f%an%x1f%cI%x1f%P" --ski
     Process {
         id: localCommitProcess
 
-        command: ["bash", "-c", `
-CONFIG="$HOME/.config/quickshell/caelestia"
-STATE_HELPER=""
-for candidate in \
-    "\${CAELESTIA_LIB_DIR:-}/update-state.sh" \
-    "$HOME/.local/lib/caelestia/update-state.sh" \
-    "/usr/share/caelestia/scripts/lib/update-state.sh"; do
-    if [ -r "$candidate" ]; then
-        STATE_HELPER="$candidate"
-        break
-    fi
-done
-if [ -n "$STATE_HELPER" ]; then
-    . "$STATE_HELPER"
-fi
-if command -v update_state_read_commit >/dev/null 2>&1; then
-    printf '%s|%s|%s\\n' "$(update_state_read_commit "$CONFIG")" "$(update_state_read_branch "$CONFIG")" "$([ -x /usr/bin/caelestia-update ] && echo 1 || echo 0)"
-else
-    printf '|main|%s\\n' "$([ -x /usr/bin/caelestia-update ] && echo 1 || echo 0)"
-fi
-`]
+        command: ["sh", "-c", root.checkHelper, "--", "--state"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const parts = text.trim().split("|");
                 root._localCommit = parts[0];
-                if (parts.length > 1 && parts[1] !== "") {
-                    root.currentBranch = parts[1];
+                if (parts.length > 4) {
+                    root.forkSource = parts[4];
+                    root.forkBranch = parts[4] !== "" ? parts[1] : "";
                 }
+                if (parts.length > 1 && parts[1] !== "")
+                    root.currentBranch = parts[1];
                 if (parts.length > 2)
                     root.packagedUpdate = parts[2] === "1";
+                if (parts.length > 3 && parts[3] !== "")
+                    root.currentVersion = parts[3];
                 root.loaded = true;
+                verifyProcess.running = true;
                 root.checkInBackground();
             }
         }
@@ -576,6 +428,12 @@ fi
                 localCommitProcess.running = true;
             }
         }
+    }
+
+    Process {
+        id: verifyProcess
+
+        command: ["sh", "-c", 'H="$(command -v caelestia-verify-install 2>/dev/null || true)"; [ -n "$H" ] || H="$HOME/.local/bin/caelestia-verify-install"; [ -x "$H" ] && exec "$H"']
     }
 
     Process {
@@ -592,198 +450,7 @@ fi
         }
 
         stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const lines = text.trim().split("\n");
-                    const parsedCommits = [];
-                    const parsedVersions = [];
-                    let parsedPendingCount = 0;
-                    let parsedHasUpdate = false;
-                    let parsedVersionSummaryMode = root.currentBranch === "main" && root.forkSource === "";
-                    let parsedLocalCommitFull = "";
-                    let parsedCommitCount = 0;
-                    let parsedHasMore = false;
-                    root.availableBranches = ["main", "dev"];
-
-                    for (let i = 0; i < lines.length; i++) {
-                        const line = lines[i].trim();
-                        if (line === "") continue;
-                        if (line.startsWith("SOURCE|")) {
-                            // First line of every check: where this install's updates come from.
-                            const parts = line.split("|");
-                            const isFork = parts[1] === "1";
-                            root.forkSource = isFork ? (parts[2] || "") : "";
-                            root.forkBranch = isFork ? (parts[3] || "") : "";
-                            if (root.forkSource !== "") {
-                                root.currentBranch = root.forkBranch;
-                                root.availableBranches = root.forkBranch !== "" ? [root.forkBranch] : [];
-                            }
-                            parsedVersionSummaryMode = root.currentBranch === "main" && root.forkSource === "";
-                            continue;
-                        }
-                        if (line.startsWith("FAIL|")) {
-                            root.checkError = line.substring(5).trim() || qsTr("The update check failed");
-                            continue;
-                        }
-                        if (line.startsWith("BRANCHES|")) {
-                            root.availableBranches = line.substring(9).split(",").filter(b => b === "main" || b === "dev" || (root.forkSource !== "" && b === root.forkBranch));
-                            if (root.availableBranches.length === 0)
-                                root.availableBranches = root.forkSource !== "" ? (root.forkBranch !== "" ? [root.forkBranch] : []) : ["main"];
-                            if (root.forkSource === "" && !root.availableBranches.includes(root.currentBranch)) {
-                                root.currentBranch = "main";
-                            }
-                            continue;
-                        }
-                        if (line.startsWith("VERSION|")) {
-                            const parts = line.split("|");
-                            const count = parseInt(parts[3] || "0");
-                            parsedVersionSummaryMode = true;
-                            parsedPendingCount = isNaN(count) ? 1 : Math.max(1, count);
-                            parsedHasUpdate = parsedPendingCount > 0;
-                            continue;
-                        }
-                        if (line.startsWith("META|")) {
-                            const parts = line.split("|");
-                            root.currentVersion = parts[1] || "unknown";
-                            root.previousVersion = parts[3] || parts[2] || "unknown";
-                            parsedVersionSummaryMode = true;
-                            continue;
-                        }
-                        if (line.startsWith("RELEASE_JSON|")) {
-                            const payload = line.slice("RELEASE_JSON|".length);
-                            parsedVersionSummaryMode = true;
-                            try {
-                                const rel = JSON.parse(payload);
-                                const tag = rel.tag || "";
-                                const published = rel.published || "";
-                                const body = rel.body || "";
-                                if (tag === "")
-                                    continue;
-
-                                parsedCommits.push({
-                                    hash: qsTr("Release"),
-                                    subject: tag,
-                                    author: qsTr("GitHub release"),
-                                    date: published ? new Date(published).toLocaleString(Qt.locale(), Locale.ShortFormat) : "",
-                                    details: body
-                                });
-                                parsedVersions.push(tag);
-                            } catch (_ignored) {
-                            }
-                            continue;
-                        }
-                        if (line.startsWith("RELEASE_TAG|")) {
-                            const parts = line.split("|");
-                            const tag = parts[1] || "";
-                            const created = parts[2] || "";
-                            parsedVersionSummaryMode = true;
-                            if (tag === "")
-                                continue;
-
-                            parsedCommits.push({
-                                hash: qsTr("Release"),
-                                subject: tag,
-                                author: qsTr("Tag"),
-                                date: created ? new Date(created).toLocaleString(Qt.locale(), Locale.ShortFormat) : "",
-                                details: ""
-                            });
-                            parsedVersions.push(tag);
-                            continue;
-                        }
-                        if (line.startsWith("COMMIT\u001f") || line.startsWith("LOCAL_COMMIT\u001f")) {
-                            const parts = line.split("\u001f");
-                            parsedVersionSummaryMode = false;
-                            const parentsField = (parts[6] || "").trim();
-                            const parentCount = parentsField === "" ? 0 : parentsField.split(/\s+/).length;
-                            parsedCommits.push({
-                                hash: parts[2] || "",
-                                fullHash: parts[1] || "",
-                                subject: parts[3] || "",
-                                author: parts[4] || "",
-                                date: new Date(parts[5]).toLocaleString(Qt.locale(), Locale.ShortFormat),
-                                isMerge: parentCount > 1
-                            });
-                            if (line.startsWith("COMMIT\u001f"))
-                                parsedCommitCount++;
-                            continue;
-                        }
-                        if (line.startsWith("LOCAL|")) {
-                            parsedLocalCommitFull = line.substring(6).trim();
-                            continue;
-                        }
-                        if (line.startsWith("AHEAD|")) {
-                            const count = parseInt(line.substring(6).trim());
-                            parsedVersionSummaryMode = false;
-                            parsedPendingCount = isNaN(count) ? 0 : count;
-                            parsedHasUpdate = parsedPendingCount > 0;
-                            continue;
-                        }
-                        if (line.startsWith("MORE|")) {
-                            parsedHasMore = line.substring(5).trim() === "1";
-                            continue;
-                        }
-                        const parts = line.split("|");
-                        if (parts.length >= 4) {
-                            parsedVersionSummaryMode = false;
-                            parsedCommits.push({
-                                hash: parts[0],
-                                subject: parts[1],
-                                author: parts[2],
-                                date: new Date(parts[3]).toLocaleString(Qt.locale(), Locale.ShortFormat)
-                            });
-                        }
-                    }
-
-                    if (!parsedVersionSummaryMode && parsedLocalCommitFull === "") {
-                        parsedPendingCount = 0;
-                        parsedHasUpdate = false;
-                    }
-                    root.installedCommitHash = parsedVersionSummaryMode ? "" : parsedLocalCommitFull;
-                    // A fork has no release versions to show, so the installed commit stands in for one.
-                    // Without it the page says "Installed version unknown" even when the install is up to date.
-                    if (root.forkSource !== "")
-                        root.currentVersion = parsedLocalCommitFull !== "" ? parsedLocalCommitFull.substring(0, 7) : "unknown";
-
-                    const dedupedCommits = [];
-                    const seenKeys = new Set();
-                    for (let i = 0; i < parsedCommits.length; i++) {
-                        const key = parsedCommits[i].fullHash || `${parsedCommits[i].hash}|${parsedCommits[i].subject}`;
-                        if (seenKeys.has(key))
-                            continue;
-                        seenKeys.add(key);
-                        dedupedCommits.push(parsedCommits[i]);
-                    }
-
-                    root.commits = dedupedCommits;
-                    if (parsedVersionSummaryMode) {
-                        root.devCommitOffset = 0;
-                        root.hasMoreCommits = false;
-                    } else {
-                        root.devCommitOffset = parsedCommitCount;
-                        root.hasMoreCommits = parsedHasMore;
-                    }
-                    const uniqueVersions = [];
-                    const seenVersions = new Set();
-                    for (let i = 0; i < parsedVersions.length; i++) {
-                        const v = parsedVersions[i];
-                        if (seenVersions.has(v))
-                            continue;
-                        seenVersions.add(v);
-                        uniqueVersions.push(v);
-                    }
-                    root.availableVersions = parsedVersionSummaryMode ? uniqueVersions : [];
-                    if (parsedVersionSummaryMode) {
-                        if (root.previousVersion === "unknown" && root.availableVersions.length > 1) {
-                            root.previousVersion = root.availableVersions[1];
-                        }
-                    }
-                    root.pendingCount = parsedPendingCount;
-                    root.hasUpdate = parsedHasUpdate;
-                    root.versionSummaryMode = parsedVersionSummaryMode;
-                } catch(e) {
-                    console.log("UpdateChecker git parse error:", e);
-                }
-            }
+            onStreamFinished: root.applyCheck(UpdateRecords.parse(text))
         }
     }
 
@@ -793,57 +460,26 @@ fi
         command: []
         stdout: StdioCollector {
             onStreamFinished: {
-                root.loadingMoreCommits = false;
-                try {
-                    const lines = text.trim().split("\n");
-                    const newCommits = [];
-                    let hasMore = false;
-                    for (let i = 0; i < lines.length; i++) {
-                        const line = lines[i].trim();
-                        if (line === "") continue;
-                        if (line.startsWith("COMMIT\u001f")) {
-                            const parts = line.split("\u001f");
-                            const parentsField = (parts[6] || "").trim();
-                            const parentCount = parentsField === "" ? 0 : parentsField.split(/\s+/).length;
-                            newCommits.push({
-                                hash: parts[2] || "",
-                                fullHash: parts[1] || "",
-                                subject: parts[3] || "",
-                                author: parts[4] || "",
-                                date: new Date(parts[5]).toLocaleString(Qt.locale(), Locale.ShortFormat),
-                                isMerge: parentCount > 1
-                            });
-                        } else if (line.startsWith("MORE|")) {
-                            hasMore = line.substring(5).trim() === "1";
-                        }
-                    }
-
-                    const seen = new Set();
-                    for (let i = 0; i < root.commits.length; i++) {
-                        const c = root.commits[i];
-                        seen.add(c.fullHash || (c.hash + "|" + c.subject));
-                    }
-                    const unique = [];
-                    for (let i = 0; i < newCommits.length; i++) {
-                        const c = newCommits[i];
-                        const key = c.fullHash || (c.hash + "|" + c.subject);
-                        if (seen.has(key)) continue;
-                        seen.add(key);
-                        unique.push(c);
-                    }
-                    root.devCommitOffset += newCommits.length;
-                    root.hasMoreCommits = hasMore;
-                    root.commits = root.commits.concat(unique);
-                } catch (e) {
-                    console.log("UpdateChecker load-more parse error:", e);
-                }
+                const page = UpdateRecords.parseMore(text);
+                const seen = new Set();
+                for (let i = 0; i < root.commits.length; i++)
+                    seen.add(root.commits[i].fullHash || (root.commits[i].hash + "|" + root.commits[i].subject));
+                const fresh = page.commits.filter(commit => {
+                    const key = commit.fullHash || (commit.hash + "|" + commit.subject);
+                    if (seen.has(key))
+                        return false;
+                    seen.add(key);
+                    return true;
+                });
+                root.devCommitOffset += page.commitCount;
+                root.hasMoreCommits = page.hasMore;
+                root.commits = root.commits.concat(fresh);
             }
         }
         onExited: _code => {
             root.loadingMoreCommits = false;
         }
     }
-
     property string claudeCodeVersion: ""
 
     property string claudeCodeLatestVersion: ""
@@ -904,8 +540,6 @@ exit 1
             }
             if (root.handoff === UpdateChecker.Handoff.None)
                 return;
-            // The terminal needs a moment to start the updater, so a lock that is
-            // not held yet only means "finished" once that grace has passed.
             if (root.handoff === UpdateChecker.Handoff.Pending && Date.now() - root._handoffStartedMs <= root.handoffGraceMs)
                 return;
             root.dismissHandoff();
@@ -934,8 +568,6 @@ exit 1
 
         path: `${root.stateDir}/last-update`
         printErrors: false
-        // The updater writes this and then restarts the shell, so the record can land either
-        // side of that restart. Watching it means the order does not matter.
         watchChanges: true
         onFileChanged: reload()
         onLoaded: {
@@ -944,12 +576,27 @@ exit 1
             root.lastResultLabel = record === null ? "" : record.label;
             root.lastResultCode = record === null ? "" : record.code;
             root.lastResultLogout = record !== null && record.logout;
+            if (root.lastResultLogout)
+                loggedInSinceProcess.running = true;
+            root.lastResultAtMs = record === null ? 0 : record.atMs;
+            root.announceResult();
         }
         onLoadFailed: {
             root.lastResultStatus = "";
             root.lastResultLabel = "";
             root.lastResultCode = "";
             root.lastResultLogout = false;
+            root.lastResultAtMs = 0;
+        }
+    }
+
+    Process {
+        id: loggedInSinceProcess
+
+        command: ["sh", Quickshell.shellPath("scripts/logged_in_since.sh"), `${root.stateDir}/last-update`]
+        onExited: code => {
+            if (code === 0)
+                root.lastResultLogout = false;
         }
     }
 
@@ -958,6 +605,8 @@ exit 1
 
         path: `${root.stateDir}/staged-update`
         printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
         onLoaded: {
             const record = root.parseRecord(text());
             root.stagedLabel = record === null ? "" : record.label;
@@ -984,6 +633,70 @@ exit 1
             root.progressAtMs = (parseFloat(parts[3]) || 0) * 1000;
         }
         onLoadFailed: root.progressTotal = 0
+    }
+
+    FileView {
+        id: deferralFile
+
+        path: `${root.stateDir}/deferral`
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            const parts = text().trim().split("|");
+            root.deferredTarget = parts[0] || "";
+            root.deferredUntilMs = (parseFloat(parts[1]) || 0) * 1000;
+        }
+        onLoadFailed: {
+            root.deferredTarget = "";
+            root.deferredUntilMs = 0;
+        }
+    }
+
+    FileView {
+        id: verifyFile
+
+        path: `${root.stateDir}/verify`
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            const parts = text().trim().split("|");
+            root.verifyStatus = parts[0] || "";
+            root.verifyCheck = parts[1] || "";
+        }
+        onLoadFailed: {
+            root.verifyStatus = "";
+            root.verifyCheck = "";
+        }
+    }
+
+    FileView {
+        id: logFile
+
+        path: `${root.stateDir}/update-log`
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            const lines = text().trim().split("\n").filter(line => line !== "");
+            root.logLines = lines.slice(-10).reverse();
+        }
+        onLoadFailed: root.logLines = []
+    }
+
+    // Removed once announced, so a later login does not replay it.
+    FileView {
+        id: noticeFile
+
+        path: `${root.stateDir}/update-notice`
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            root.announcePending(root.parseNotice(text()));
+            Quickshell.execDetached(["rm", "-f", `${root.stateDir}/update-notice`]);
+        }
     }
 
     Timer {

@@ -114,7 +114,7 @@ test_the_updates_page_setting_is_off_by_default_and_reaches_the_updater() {
     assert_contains "$checker" 'return [...env, ...command];' "in front of the updater's own command"
     assert_contains "$page" 'Launch.exec(UpdateChecker.updaterArgs(version));' "the headless run uses it"
     assert_contains "$page" 'root.launchInTerminal(UpdateChecker.updaterArgs(version));' "and so does the run in a terminal"
-    assert_contains "$page" 'Launch.terminalCommand(["sh", "-c", hold, "sh", ...args], root.terminalCommand)' "through the terminal command that adds the terminal's own flag"
+    assert_contains "$page" 'Launch.runHeldInTerminal(args)' "through the held terminal run, which adds the terminal's own flag"
 }
 
 test_the_switch_is_remembered_in_the_updater_settings() {
