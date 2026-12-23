@@ -254,18 +254,22 @@ function geometry(screenW, screenH, iconSizePref) {
     const scope = { Math, DesktopLayout: { iconSize: iconSizePref }, effectiveScale: eff, iconSize,
         gridItem: { areaWidth, areaHeight }, areaWidth, areaHeight };
     const evalP = name => new Function(...Object.keys(scope), "return (" + formula(name) + ");")(...Object.values(scope));
-    scope.cellHeight = evalP("cellHeight");
+    scope.nominalCellHeight = evalP("nominalCellHeight");
     scope.nominalCellWidth = evalP("nominalCellWidth");
     scope.rows = evalP("rows");
     scope.cols = evalP("cols");
     scope.cellWidth = evalP("cellWidth");
-    return { baseMargin, cols: scope.cols, cellWidth: scope.cellWidth, areaWidth };
+    scope.cellHeight = evalP("cellHeight");
+    return { baseMargin, cols: scope.cols, cellWidth: scope.cellWidth, rows: scope.rows, cellHeight: scope.cellHeight, areaWidth };
 }
 for (const [w, h, s] of [[1695, 1130, 64], [2560, 1440, 64], [3440, 1440, 64], [1366, 768, 64]]) {
     const g = geometry(w, h, s);
     const rightEdge = g.baseMargin + g.cols * g.cellWidth;
     assert.ok(Math.abs(rightEdge - (w - g.baseMargin)) <= 0.01,
         "screen " + w + ": grid right edge " + rightEdge + " must reach " + (w - g.baseMargin) + " (cols " + g.cols + ", cellWidth " + g.cellWidth + ")");
+    const bottomEdge = g.baseMargin + g.rows * g.cellHeight;
+    assert.ok(Math.abs(bottomEdge - (h - g.baseMargin)) <= 0.01,
+        "screen height " + h + ": grid bottom edge " + bottomEdge + " must reach " + (h - g.baseMargin));
 }
 '
 }

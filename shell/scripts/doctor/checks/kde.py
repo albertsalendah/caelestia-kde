@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -274,6 +275,15 @@ def check_kde_lock_screen(ctx: Context) -> Outcome:
     installed = [path for path in candidates if path.is_file()]
     if not installed:
         return Outcome("ok", "Caelestia lock screen is not installed")
+    runtime_dir = ctx.env.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    if (Path(runtime_dir) / "caelestia-session-active").exists():
+        # The independent Caelestia session picks its lock screen with PLASMA_DEFAULT_SHELL and
+        # never writes plasmashellrc or kscreenlockerrc, which belong to the Plasma sessions.
+        return Outcome(
+            "ok",
+            "This session selects the Caelestia lock screen itself",
+            evidence=[f"installed: {installed[0]}", "session marker: caelestia-session-active"],
+        )
     if ctx.which("kreadconfig6") is None:
         return Outcome("skipped", "kreadconfig6 is not available", "The lock screen settings cannot be read.")
     shell_package = ctx.run(

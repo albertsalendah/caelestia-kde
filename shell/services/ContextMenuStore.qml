@@ -98,6 +98,12 @@ Singleton {
                 continue;
             }
 
+            // The fork's own Create New (a group with Folder and Text File, saved before v3.0.0) has
+            // the id of upstream's entry, whose submenu lists the templates: two entries with one id
+            // share a menu item and neither works. Upstream's entry is added below.
+            if (entry.type === "group" && entry.id === "create_new")
+                continue;
+
             // "Edit Plasma Widgets" only worked with plasmashell, which this session never runs.
             if (entry.action === "EnterEditMode")
                 continue;

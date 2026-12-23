@@ -50,6 +50,16 @@ test_a_saved_menu_loses_the_entry_and_keeps_its_order() {
     assert_eq "create_new c:mine" "$(migrate "[{id:'c:mine',type:'custom'}]")" "a custom entry is left alone"
 }
 
+test_the_forks_old_create_new_group_does_not_double_upstreams_entry() {
+    have_node || { skip_test "node is not installed"; return 0; }
+    assert_eq "paste create_new" \
+        "$(migrate "[{id:'paste',type:'default',action:'Paste'},{id:'create_new',type:'group',enabled:true,children:[{id:'create_folder',action:'CreateFolder'},{id:'create_text_file',action:'CreateTextFile'}]}]")" \
+        "the saved group (same id as upstream's entry) is replaced by upstream's, not joined by it"
+    assert_eq "paste create_new" \
+        "$(migrate "[{id:'paste',type:'default',action:'Paste'},{id:'create_new',type:'default',action:'CreateNew',enabled:true}]")" \
+        "an entry that is already upstream's is kept once"
+}
+
 test_the_desktop_page_has_no_disable_switch_and_starts_with_the_icons_row() {
     local page
     page="$(cat "$SETTINGS_PAGE")"

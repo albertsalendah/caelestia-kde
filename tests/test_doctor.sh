@@ -589,6 +589,27 @@ test_workspace_tracker_read_failure_is_skipped() {
     rm -f "$out"
 }
 
+# The independent Caelestia session picks its lock screen with PLASMA_DEFAULT_SHELL and never writes
+# plasmashellrc, so an unset ShellPackage there is not a reset lock screen.
+test_the_lock_screen_check_knows_the_caelestia_session() {
+    local fixture out
+    fixture="$(new_fixture)"
+    mkdir -p "$fixture/home/.local/share/plasma/shells/caelestia.desktop/contents/lockscreen"
+    : > "$fixture/home/.local/share/plasma/shells/caelestia.desktop/contents/lockscreen/LockScreen.qml"
+    stub_bin "$fixture/bin" kreadconfig6 "exit 0"
+    out="$(mktemp)"
+
+    run_doctor "$fixture" kde.lock-screen --json >"$out" 2>/dev/null
+    assert_eq "warning" "$(check_status "$out" kde.lock-screen)" \
+        "a Plasma session with no shell package set is still reported"
+
+    : > "$fixture/runtime/caelestia-session-active"
+    run_doctor "$fixture" kde.lock-screen --json >"$out" 2>/dev/null
+    assert_eq "ok" "$(check_status "$out" kde.lock-screen)" \
+        "the Caelestia session does not need plasmashellrc to name the shell package"
+    rm -f "$out"
+}
+
 test_plugin_errors_prefer_a_disableable_plugin() {
     local fixture live out
     fixture="$(new_fixture)"
