@@ -438,6 +438,26 @@ Singleton {
         });
     }
 
+    Process {
+        id: clipboardProc
+
+        command: ["wl-paste", "--list-types"]
+        stdout: StdioCollector {
+            onStreamFinished: root.clipboardHasFiles = text.split("\n").some(t => t.trim() === "text/uri-list")
+        }
+        onExited: exitCode => {
+            if (exitCode !== 0)
+                root.clipboardHasFiles = false;
+        }
+    }
+
+    Timer {
+        id: saveTimer
+
+        interval: 400
+        onTriggered: layoutFile.setText(root.serialise())
+    }
+
     FileView {
         id: layoutFile
 
