@@ -150,7 +150,6 @@ QtObject {
                 key: "splash"
                 label: qsTr("Splash")
                 icon: "hourglass_top"
-                section: qsTr("Startup")
                 status: qsTr("Login splash screen and boot splash theme")
                 description: qsTr("The splash shown while logging in, and the boot splash theme")
                 keywords: ["splash", "login", "startup", "loading", "logo", "plymouth", "boot", "animation"]
@@ -560,7 +559,6 @@ QtObject {
                 key: "power"
                 label: qsTr("Power")
                 icon: "bolt"
-                section: qsTr("System")
                 status: qsTr("Power profile, screen dimming, screen off, suspend")
                 description: qsTr("Power profile, when to dim and turn off the screen, suspend, lid and power button, low battery")
                 keywords: ["power", "battery", "suspend", "sleep", "lid", "dim", "screen off", "profile", "performance"]

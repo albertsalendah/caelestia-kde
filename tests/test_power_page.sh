@@ -242,10 +242,9 @@ test_the_low_battery_level_row_is_only_in_the_low_battery_section_and_writes_thr
     assert_contains "$page" 'label: qsTr("Low battery level")' "the level row"
     assert_contains "$page" 'readonly property bool isLow: modelData.id === "LowBattery"' "it is tied to powerdevil's low-battery profile"
     assert_contains "$page" 'visible: section.isLow
-                    first: true
-                    label: qsTr("Low battery level")' "shown in the Low battery section only, as its first row"
-    assert_contains "$page" 'first: !section.isLow
-                    label: qsTr("Power profile")' "the profile row is first in the other sections only"
+                    label: qsTr("Low battery level")' "shown in the Low battery section only"
+    assert_contains "$page" 'SettingsSection {
+                id: section' "each power source is a settings section, which groups its rows itself"
     assert_contains "$page" 'Logic.lowLevelChoices(PowerSettings.lowLevel)' "the menu is built from the level now in force"
     assert_contains "$page" 'PowerSettings.setLowLevel(item.value)' "choosing a level"
     assert_contains "$svc" 'readonly property int lowLevel: Logic.lowBatteryLevel(root.config)' "the service reads the level"
@@ -345,9 +344,10 @@ test_the_page_has_the_lid_and_power_button_rows_and_a_low_battery_section() {
 test_the_power_button_row_closes_the_group_and_the_suspend_row_no_longer_does() {
     local page
     page="$(cat "$PAGE_QML")"
-    assert_eq "1" "$(grep -c '^ *last: true$' "$PAGE_QML")" "exactly one row closes a section"
-    assert_contains "$page" 'last: true
-                    label: qsTr("When the power button is pressed")' "it is the power button row"
+    # The section draws the rounded ends of its group; no row carries first/last any more.
+    assert_eq "0" "$(grep -c -E '^ *(first|last):' "$PAGE_QML")" "no row marks itself first or last"
+    assert_contains "$page" 'label: qsTr("When the power button is pressed")
+                    menuItems: section.buttonItems' "the power button row is the last row of its section"
 }
 
 run_tests

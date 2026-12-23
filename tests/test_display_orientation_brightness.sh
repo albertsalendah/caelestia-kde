@@ -118,7 +118,7 @@ test_the_page_has_an_orientation_row_and_a_brightness_slider_that_shows_its_valu
     assert_contains "$page" 'value: monitor.brightnessPercent / 100' "the slider follows the table"
     assert_contains "$page" 'onMoved: value => Displays.setBrightness(monitor.modelData.name, value)' "moving it sets the brightness"
     assert_contains "$page" 'visible: monitor.modelData.enabled && monitor.hasBrightness' "only for a monitor that is on and reports a brightness"
-    assert_contains "$page" 'last: !monitor.hasBrightness' "the orientation row closes the group when there is no slider"
+    assert_not_contains "$page" 'last: !monitor.hasBrightness' "the section groups its rows itself, so no row marks itself last"
 }
 
 test_the_service_applies_brightness_after_a_pause_and_ignores_older_readings_meanwhile() {

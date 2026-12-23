@@ -250,8 +250,7 @@ PageBase {
 
         SectionHeader {
             visible: root.showCanvas
-            first: true
-            text: qsTr("Arrangement")
+            title: qsTr("Arrangement")
         }
 
         DisplayCanvas {
@@ -290,8 +289,6 @@ PageBase {
 
         RowButton {
             visible: Displays.outputs.length > 1
-            first: true
-            last: true
             Layout.topMargin: Tokens.spacing.extraSmall
             Layout.bottomMargin: Tokens.spacing.largeIncreased
             icon: "monitor"
@@ -306,7 +303,7 @@ PageBase {
         Repeater {
             model: Displays.outputs
 
-            ColumnLayout {
+            SettingsSection {
                 id: monitor
 
                 required property var modelData
@@ -349,28 +346,12 @@ PageBase {
                         })))
 
                 Layout.fillWidth: true
-                spacing: Tokens.spacing.extraSmall / 2
-
-                SectionHeader {
-                    first: monitor.index === 0 && !root.showCanvas
-                    text: monitor.monitorTitle
-                }
-
+                firstGroup: monitor.index === 0 && !root.showCanvas
+                title: monitor.monitorTitle
                 // The connection, under the name, so that a monitor can be told from its port.
-                StyledText {
-                    visible: monitor.monitorTitle !== monitor.modelData.name
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Tokens.padding.small
-                    Layout.bottomMargin: Tokens.spacing.extraSmall
-                    text: monitor.modelData.name
-                    color: Colours.palette.m3onSurfaceVariant
-                    font: Tokens.font.body.small
-                    elide: Text.ElideRight
-                }
+                description: monitor.monitorTitle !== monitor.modelData.name ? monitor.modelData.name : ""
 
                 ToggleRow {
-                    first: true
-                    last: !monitor.modelData.enabled
                     text: qsTr("Enabled")
                     subtext: qsTr("Turn this monitor on or off")
                     checked: monitor.modelData.enabled
@@ -433,7 +414,6 @@ PageBase {
 
                 SelectRow {
                     visible: monitor.modelData.enabled
-                    last: !monitor.hasBrightness
                     label: qsTr("Orientation")
                     menuItems: monitor.rotationItems
                     active: monitor.rotationItems.find(i => i.value === monitor.modelData.rotation) ?? null
@@ -444,7 +424,6 @@ PageBase {
                 // Applies as the slider moves, with nothing to keep; the number is the one that is set.
                 SliderRow {
                     visible: monitor.modelData.enabled && monitor.hasBrightness
-                    last: true
                     icon: "brightness_6"
                     label: qsTr("Brightness")
                     valueLabel: monitor.brightnessPercent + "%"

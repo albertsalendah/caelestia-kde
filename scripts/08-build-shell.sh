@@ -122,8 +122,15 @@ prepare_build_dir() {
             == "$(caelestia_toolchain_stamp | caelestia_normalise_stamp)" ]]; then
         return 0
     fi
-    rm -rf "$dir"
-    mkdir -p "$dir"
+    if [[ -L "$dir" ]]; then
+        # The installer's trusted copy of the repository links shell/build to the real build folder
+        # (a root-owned link in a sticky directory), and the link itself cannot be removed by the
+        # user running the build. Empty the folder it points to instead and keep the link.
+        find "$dir/" -mindepth 1 -delete
+    else
+        rm -rf "$dir"
+        mkdir -p "$dir"
+    fi
     caelestia_toolchain_stamp > "$dir/.caelestia_toolchain_stamp"
 }
 

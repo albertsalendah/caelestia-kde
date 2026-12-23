@@ -607,7 +607,7 @@ test_the_page_has_the_login_and_boot_rows_and_asks_before_rebuilding() {
     assert_contains "$svc" 'write("PlasmaTheme", id);' "a login style is one id in the settings file"
     assert_contains "$page" 'SplashSettings.applyTheme(root.chosenTheme)' "applying is a separate button, not the act of choosing"
     assert_contains "$page" 'onSelected: item => root.pendingTheme = item.value' "choosing only remembers the theme"
-    assert_contains "$page" 'root.chosenTheme === SplashSettings.currentTheme' "nothing to apply when the theme is already the current one"
+    assert_contains "$page" 'root.chosenTheme !== SplashSettings.currentTheme' "nothing to apply when the theme is already the current one"
     assert_contains "$svc" 'command: ["plymouth-set-default-theme", "--list"]' "the themes the system has"
     assert_contains "$svc" 'writeProcess.command = ["kwriteconfig6"].concat(root.queue[0]);' "settings are written with kwriteconfig6"
     assert_contains "$svc" 'Quickshell.execDetached(command);' "the preview runs the command the logic chose"

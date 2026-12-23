@@ -184,8 +184,8 @@ test_the_names_are_read_when_the_monitors_change_and_shown_under_the_page_titles
     assert_contains "$page" 'if (Logic.isBuiltIn(name))
             return qsTr("Built-in Screen");' "the laptop panel is called Built-in Screen"
     assert_contains "$page" 'readonly property string monitorTitle: root.monitorTitle(modelData.name)' "each monitor's rows use it"
-    assert_contains "$page" 'text: monitor.monitorTitle' "the header shows the name"
-    assert_contains "$page" 'visible: monitor.monitorTitle !== monitor.modelData.name' "the connection shows under it, unless it is the title"
+    assert_contains "$page" 'title: monitor.monitorTitle' "the section header shows the name"
+    assert_contains "$page" 'description: monitor.monitorTitle !== monitor.modelData.name ? monitor.modelData.name : ""' "the connection shows under it, unless it is the title"
 }
 
 run_tests

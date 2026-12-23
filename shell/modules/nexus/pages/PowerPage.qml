@@ -126,7 +126,7 @@ PageBase {
         Repeater {
             model: root.sections
 
-            ColumnLayout {
+            SettingsSection {
                 id: section
 
                 required property var modelData
@@ -167,16 +167,11 @@ PageBase {
                         })))
 
                 Layout.fillWidth: true
-                spacing: Tokens.spacing.extraSmall / 2
-
-                SectionHeader {
-                    first: section.index === 0
-                    text: section.modelData.title
-                }
+                firstGroup: section.index === 0
+                title: section.modelData.title
 
                 SelectRow {
                     visible: section.isLow
-                    first: true
                     label: qsTr("Low battery level")
                     subtext: qsTr("While unplugged, the profile below is used at or below this charge")
                     menuItems: section.levelItems
@@ -186,7 +181,6 @@ PageBase {
                 }
 
                 SelectRow {
-                    first: !section.isLow
                     label: qsTr("Power profile")
                     subtext: section.modelData.hint ?? qsTr("Used while on this power source")
                     menuItems: section.profileItems
@@ -230,7 +224,6 @@ PageBase {
                 }
 
                 SelectRow {
-                    last: true
                     label: qsTr("When the power button is pressed")
                     menuItems: section.buttonItems
                     active: section.buttonItems.find(i => i.value === section.current.powerButton) ?? null
