@@ -62,7 +62,7 @@ QColor WindowRoundingConfig::normalizedOutline(const QColor& color) {
 }
 
 bool WindowRoundingConfig::writeEffectConfig(
-    bool enabled, int radius, const QColor& activeOutline, const QColor& inactiveOutline) {
+    bool enabled, int radius, const QColor& activeOutline, const QColor& inactiveOutline, bool outline) {
     const int clamped = std::clamp(radius, 0, kMaxRadius);
     auto config = KSharedConfig::openConfig(QStringLiteral("kwinrc"), KConfig::NoGlobals);
     config->reparseConfiguration();
@@ -121,8 +121,10 @@ bool WindowRoundingConfig::writeEffectConfig(
     setColor(rc, QStringLiteral("InactiveOutlineColor"), inactiveOutline);
     setInt(rc, QStringLiteral("ActiveOutlineAlpha"), 255);
     setInt(rc, QStringLiteral("InactiveOutlineAlpha"), 255);
-    setDouble(rc, QStringLiteral("OutlineThickness"), 1.0);
-    setDouble(rc, QStringLiteral("InactiveOutlineThickness"), 1.0);
+    // A thickness of 0 draws no line at all; the corners stay rounded.
+    const double thickness = outline ? 1.0 : 0.0;
+    setDouble(rc, QStringLiteral("OutlineThickness"), thickness);
+    setDouble(rc, QStringLiteral("InactiveOutlineThickness"), thickness);
 
     setBool(rc, QStringLiteral("OutlineIsGradient"), false);
     setBool(rc, QStringLiteral("InactiveOutlineIsGradient"), false);

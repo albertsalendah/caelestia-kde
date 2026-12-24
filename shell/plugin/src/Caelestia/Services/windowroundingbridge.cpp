@@ -159,7 +159,8 @@ void WindowRoundingBridge::loadEffect(quint64 generation) {
     });
 }
 
-bool WindowRoundingBridge::apply(bool enabled, int radius, const QColor& activeOutline, const QColor& inactiveOutline) {
+bool WindowRoundingBridge::apply(
+    bool enabled, int radius, const QColor& activeOutline, const QColor& inactiveOutline, bool outline) {
     refreshAvailability();
 
     const bool usable = enabled && m_available;
@@ -168,7 +169,8 @@ bool WindowRoundingBridge::apply(bool enabled, int radius, const QColor& activeO
     const QColor normalizedInactive = WindowRoundingConfig::normalizedOutline(inactiveOutline);
 
     if (m_hasApplied && m_applied.enabled == usable && m_applied.radius == clamped &&
-        m_applied.activeOutline == normalizedActive && m_applied.inactiveOutline == normalizedInactive) {
+        m_applied.activeOutline == normalizedActive && m_applied.inactiveOutline == normalizedInactive &&
+        m_applied.outline == outline) {
         if (!usable)
             return true;
         if (m_loaded) {
@@ -186,9 +188,10 @@ bool WindowRoundingBridge::apply(bool enabled, int radius, const QColor& activeO
         .radius = clamped,
         .activeOutline = normalizedActive,
         .inactiveOutline = normalizedInactive,
+        .outline = outline,
     };
     const bool configChanged =
-        WindowRoundingConfig::writeEffectConfig(usable, clamped, normalizedActive, normalizedInactive);
+        WindowRoundingConfig::writeEffectConfig(usable, clamped, normalizedActive, normalizedInactive, outline);
     const quint64 generation = ++m_generation;
 
     if (!usable) {

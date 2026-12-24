@@ -27,7 +27,8 @@ public:
 
     [[nodiscard]] bool failed() const { return m_failed; }
 
-    Q_INVOKABLE bool apply(bool enabled, int radius, const QColor& activeOutline, const QColor& inactiveOutline);
+    Q_INVOKABLE bool apply(
+        bool enabled, int radius, const QColor& activeOutline, const QColor& inactiveOutline, bool outline = true);
     Q_INVOKABLE void refresh();
 
 signals:
@@ -41,6 +42,7 @@ private:
         int radius = 0;
         QColor activeOutline;
         QColor inactiveOutline;
+        bool outline = true;
     };
 
     void refreshAvailability();

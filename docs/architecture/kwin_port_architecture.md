@@ -31,7 +31,7 @@ the running KWin version and rebuilt when it changes:
   windows rounded, and leaves fullscreen windows square. While the effect is loaded the
   bridge turns off Darkly's `RoundedCorners`, restoring its previous value when the effect
   is disabled, fails to load, or is uninstalled. The Nexus toggle is
-  `GlobalConfig.appearance.windowRounding`.
+  `GlobalConfig.appearance.windowRounding`. `GlobalConfig.appearance.windowOutline` (default true) turns the 1 px outline off by writing a thickness of 0.
 
 ## QML API
 

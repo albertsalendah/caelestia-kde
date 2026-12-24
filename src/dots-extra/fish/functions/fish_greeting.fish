@@ -1,11 +1,17 @@
 function fish_greeting
     if command -q fastfetch
-        # The full logo is about 50 columns wide and 30 lines tall, and wraps the details in a narrow
-        # terminal: use the small one below 110 columns.
+        # The full logo is about 55 columns wide and 21 lines tall, and wraps the details in a narrow
+        # terminal. Below 110 columns CachyOS gets the same drawing at half size (a file next to
+        # the config), and any other distro its own small logo.
         set -l logo_args
         set -l cols (string match -r '^[0-9]+$' -- "$COLUMNS"); or set cols (tput cols 2>/dev/null)
         if string match -qr '^[0-9]+$' -- "$cols"; and test "$cols" -lt 110
-            set logo_args --logo-type small
+            set -l narrow_logo "$HOME/.config/fastfetch/cachyos-narrow.txt"
+            if test -r /etc/os-release; and grep -Eq '^ID="?cachyos"?$' /etc/os-release; and test -r "$narrow_logo"
+                set logo_args --logo-type file --logo "$narrow_logo" --logo-color-1 green --logo-color-2 cyan --logo-color-3 light_black
+            else
+                set logo_args --logo-type small
+            end
         end
         set -l scheme_file "$HOME/.local/state/caelestia/scheme.json"
         if set -q XDG_STATE_HOME; and test -n "$XDG_STATE_HOME"

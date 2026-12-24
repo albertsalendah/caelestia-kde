@@ -333,6 +333,13 @@ QtObject {
             subPage: "appearance"
         },
         {
+            label: qsTr("Window outline"),
+            description: qsTr("The thin line around application windows, drawn by the rounded corners effect"),
+            section: qsTr("Theme & Effects"),
+            pageIdx: 0,
+            subPage: "appearance"
+        },
+        {
             label: qsTr("Blur deform"),
             section: qsTr("Theme & Effects"),
             pageIdx: 0,

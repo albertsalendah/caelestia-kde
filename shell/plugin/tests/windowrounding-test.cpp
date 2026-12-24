@@ -59,6 +59,33 @@ private slots:
         QCOMPARE(rc.readEntry(QStringLiteral("InactiveOutlineColor"), QColor()), QColor(QStringLiteral("#514347")));
     }
 
+    void theOutlineCanBeTurnedOff() {
+        QTemporaryDir configDir;
+        QTemporaryDir stateDir;
+        QVERIFY(configDir.isValid());
+        QVERIFY(stateDir.isValid());
+        qputenv("XDG_CONFIG_HOME", configDir.path().toUtf8());
+        qputenv("XDG_STATE_HOME", stateDir.path().toUtf8());
+
+        WindowRoundingBridge bridge;
+        const QColor active(QStringLiteral("#9bd0cc"));
+        const QColor inactive(QStringLiteral("#514347"));
+
+        QVERIFY(bridge.apply(false, 20, active, inactive, false));
+        auto config = KSharedConfig::openConfig(QStringLiteral("kwinrc"), KConfig::NoGlobals);
+        config->reparseConfiguration();
+        KConfigGroup rc = config->group(QStringLiteral("Round-Corners"));
+        QCOMPARE(rc.readEntry(QStringLiteral("OutlineThickness"), 1.0), 0.0);
+        QCOMPARE(rc.readEntry(QStringLiteral("InactiveOutlineThickness"), 1.0), 0.0);
+        QCOMPARE(rc.readEntry(QStringLiteral("Size"), 0), 20);
+
+        QVERIFY(bridge.apply(false, 20, active, inactive, true));
+        config->reparseConfiguration();
+        rc = config->group(QStringLiteral("Round-Corners"));
+        QCOMPARE(rc.readEntry(QStringLiteral("OutlineThickness"), 0.0), 1.0);
+        QCOMPARE(rc.readEntry(QStringLiteral("InactiveOutlineThickness"), 0.0), 1.0);
+    }
+
     void radiusIsClamped() {
         QTemporaryDir configDir;
         QTemporaryDir stateDir;

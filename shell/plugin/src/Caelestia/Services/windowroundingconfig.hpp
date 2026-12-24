@@ -15,7 +15,8 @@ public:
     [[nodiscard]] static QStringList effectPluginDirs();
     [[nodiscard]] static bool pluginInstalled();
 
-    static bool writeEffectConfig(bool enabled, int radius, const QColor& activeOutline, const QColor& inactiveOutline);
+    static bool writeEffectConfig(bool enabled, int radius, const QColor& activeOutline, const QColor& inactiveOutline,
+        bool outline = true);
     static bool setPluginEnabled(bool enabled);
 
     [[nodiscard]] static QColor normalizedOutline(const QColor& color);

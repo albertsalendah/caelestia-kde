@@ -26,6 +26,28 @@ REVISION="$REPO_ROOT/scripts/kde-rounded-corners-revision"
 UNINSTALL="$REPO_ROOT/uninstall.sh"
 DOCTOR="$REPO_ROOT/shell/scripts/doctor/checks/kde.py"
 
+test_the_outline_has_its_own_switch_that_sets_the_thickness_to_zero() {
+    local config page bridge writer service
+
+    config="$(cat "$CONFIG")"
+    page="$(cat "$PAGE")"
+    bridge="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/windowroundingbridge.cpp")"
+    writer="$(cat "$REPO_ROOT/shell/plugin/src/Caelestia/Services/windowroundingconfig.cpp")"
+    service="$(cat "$REPO_ROOT/shell/services/WindowRounding.qml")"
+
+    assert_contains "$config" 'CONFIG_GLOBAL_PROPERTY(bool, windowOutline, true)' "the outline is an appearance setting, on by default"
+    assert_contains "$page" 'text: qsTr("Window outline")' "Nexus exposes the switch"
+    assert_contains "$page" 'GlobalConfig.appearance.windowOutline = checked' "toggling it writes the setting"
+    assert_contains "$page" 'reset: ({ node: GlobalConfig.appearance, setting: "windowOutline" })' "it can be reset with the rest"
+    assert_contains "$service" 'root.inactiveOutline, root.outline)' "the service passes the setting to the bridge"
+    assert_contains "$service" 'onOutlineChanged: scheduleApply()' "and applies it when it changes"
+    assert_contains "$writer" 'const double thickness = outline ? 1.0 : 0.0;' "the thickness is 1 or 0"
+    assert_contains "$writer" 'QStringLiteral("OutlineThickness"), thickness' "for the active windows"
+    assert_contains "$writer" 'QStringLiteral("InactiveOutlineThickness"), thickness' "and the inactive ones"
+    assert_contains "$bridge" 'm_applied.outline == outline' "a change of the setting is not skipped as already applied"
+    assert_contains "$bridge" '.outline = outline,' "and is remembered"
+}
+
 test_the_setting_lives_in_appearance_config_and_nexus() {
     local config page index loader
 

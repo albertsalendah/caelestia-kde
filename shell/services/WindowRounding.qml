@@ -18,6 +18,7 @@ Singleton {
     readonly property bool loaded: WindowRoundingBridge.loaded
     readonly property bool failed: WindowRoundingBridge.failed
     readonly property bool wanted: root.appearance.windowRounding && root.available
+    readonly property bool outline: root.appearance.windowOutline
     readonly property int radius: Math.max(0, Math.round(GlobalConfig.appearance.rounding.largeIncreased))
     readonly property color activeOutline: Colours.current.m3primary
     readonly property color inactiveOutline: Colours.current.m3outlineVariant
@@ -25,7 +26,7 @@ Singleton {
     function apply(): void {
         if (!Colours.schemeLoaded)
             return;
-        WindowRoundingBridge.apply(root.wanted, root.radius, root.activeOutline, root.inactiveOutline);
+        WindowRoundingBridge.apply(root.wanted, root.radius, root.activeOutline, root.inactiveOutline, root.outline);
     }
 
     function scheduleApply(): void {
@@ -34,6 +35,7 @@ Singleton {
 
     onWantedChanged: scheduleApply()
     onRadiusChanged: scheduleApply()
+    onOutlineChanged: scheduleApply()
 
     Component.onCompleted: if (Colours.schemeLoaded) apply()
 

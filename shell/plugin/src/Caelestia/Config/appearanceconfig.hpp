@@ -336,6 +336,8 @@ class AppearanceConfig : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(bool, blur, false)
     CONFIG_GLOBAL_PROPERTY(bool, blurMask, true)
     CONFIG_GLOBAL_PROPERTY(bool, windowRounding, true)
+    // The 1 px line the rounded-corners effect draws around windows (thickness 0 turns it off).
+    CONFIG_GLOBAL_PROPERTY(bool, windowOutline, true)
 
     // The pointer theme the desktop switches to with the shell's light and dark mode.
     // Both default to KDE's Breeze cursor themes, falling back to the system pointer

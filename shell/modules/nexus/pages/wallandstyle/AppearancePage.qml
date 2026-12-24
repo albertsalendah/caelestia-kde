@@ -284,6 +284,15 @@ PageBase {
                 onToggled: GlobalConfig.appearance.windowRounding = checked
             }
 
+            ToggleRow {
+                reset: ({ node: GlobalConfig.appearance, setting: "windowOutline" })
+                text: qsTr("Window outline")
+                subtext: qsTr("The thin line around application windows, drawn by the rounded corners effect")
+                checked: GlobalConfig.appearance.windowOutline
+                enabled: WindowRounding.available && GlobalConfig.appearance.windowRounding
+                onToggled: GlobalConfig.appearance.windowOutline = checked
+            }
+
             StepperRow {
                 reset: ({ node: GlobalConfig.appearance, setting: "deformScale" })
                 label: qsTr("Blur deform")
