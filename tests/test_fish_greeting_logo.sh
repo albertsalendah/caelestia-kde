@@ -32,14 +32,38 @@ test_cachyos_gets_the_same_drawing_at_half_size_and_other_distros_the_small_logo
     assert_contains "$text" 'test -r "$narrow_logo"' "and so does a CachyOS without the file"
 }
 
-test_the_half_size_logo_file_is_small_and_uses_the_full_logos_colour_tags() {
-    local file="$REPO_ROOT/src/dots-extra/fastfetch/cachyos-narrow.txt" lines width
-    assert_file_exists "$file" "the logo file ships with the fastfetch config"
-    lines="$(wc -l < "$file")"
-    width="$(sed -E 's/\$[0-9]//g' "$file" | awk '{ if (length($0) > m) m = length($0) } END { print m }')"
-    [[ "$lines" -le 12 ]] || fail "the logo should be at most 12 lines tall, not $lines"
-    [[ "$width" -le 30 ]] || fail "the logo should be at most 30 columns wide, not $width"
-    assert_contains "$(cat "$file")" '$1' "it uses colour 1"
+test_the_narrow_logo_files_are_small_and_use_the_full_logos_colour_tags() {
+    local name file lines width max_lines max_width
+    for name in narrow:16:40 tiny:12:30; do
+        IFS=: read -r name max_lines max_width <<< "$name"
+        file="$REPO_ROOT/src/dots-extra/fastfetch/cachyos-$name.txt"
+        assert_file_exists "$file" "the $name logo ships with the fastfetch config"
+        lines="$(wc -l < "$file")"
+        width="$(sed -E 's/\$[0-9]//g' "$file" | awk '{ if (length($0) > m) m = length($0) } END { print m }')"
+        [[ "$lines" -le "$max_lines" ]] || fail "$name: at most $max_lines lines, not $lines"
+        [[ "$width" -le "$max_width" ]] || fail "$name: at most $max_width columns, not $width"
+        assert_contains "$(cat "$file")" '$1' "$name uses colour 1"
+        assert_contains "$(cat "$file")" '$2' "$name uses colour 2"
+    done
+}
+
+test_the_tiny_logo_is_used_below_90_columns_and_the_70_percent_one_below_110() {
+    local text
+    text="$(cat "$GREETING")"
+    assert_contains "$text" 'set -l narrow_logo "$HOME/.config/fastfetch/cachyos-narrow.txt"' "the default narrow logo"
+    assert_contains "$text" 'test "$cols" -lt 90; and set narrow_logo "$HOME/.config/fastfetch/cachyos-tiny.txt"' "the smaller one below 90 columns"
+}
+
+test_the_caelestia_banner_is_printed_above_the_fetch_in_the_primary_colour() {
+    local text first
+    text="$(cat "$GREETING")"
+    assert_contains "$text" "echo -ne '\\x1b[38;5;16m'" "the banner is coloured like the dots' greeting"
+    assert_contains "$text" "echo '     ______           __          __  _       '" "the banner's first line"
+    assert_contains "$text" "echo '  \\____/\\__,_/\\___/_/\\___/____/\\__/_/\\__,_/   '" "and its last"
+    assert_eq "5" "$(grep -c "^    echo '.*[_/]" "$GREETING")" "five lines of lettering"
+    first="$(grep -n "echo '     ______" "$GREETING" | cut -d: -f1)"
+    [[ "$first" -lt "$(grep -n 'if command -q fastfetch' "$GREETING" | cut -d: -f1)" ]] || fail "the banner comes before the fetch"
+    assert_contains "$text" 'set_color normal' "the colour is reset before the fetch"
 }
 
 test_the_width_comes_from_columns_or_tput_and_the_limit_is_110() {
