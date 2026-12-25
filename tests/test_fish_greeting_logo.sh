@@ -25,7 +25,9 @@ test_cachyos_gets_the_same_drawing_at_half_size_and_other_distros_the_small_logo
     text="$(cat "$GREETING")"
     assert_contains "$text" "grep -Eq '^ID=\"?cachyos\"?\$' /etc/os-release" "only CachyOS uses the file"
     assert_contains "$text" 'set logo_args --logo-type file --logo "$narrow_logo"' "the logo comes from the file"
-    assert_contains "$text" '--logo-color-1 green --logo-color-2 cyan --logo-color-3 light_black' "in the colours of the full logo"
+    assert_contains "$text" '--logo-color-3 black' "the shadow colour is the full logo's"
+    assert_not_contains "$text" '--logo-color-1' "colours 1 and 2 are the fastfetch config's: a flag would override them"
+    assert_not_contains "$text" '--logo-color-2' "for both"
     assert_contains "$text" 'set logo_args --logo-type small' "everything else gets fastfetch's small logo"
     assert_contains "$text" 'test -r "$narrow_logo"' "and so does a CachyOS without the file"
 }
